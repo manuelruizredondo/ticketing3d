@@ -1,0 +1,700 @@
+import {barcelonaNow,solarDay,exposure,dayShare} from './sun.js'
+import {setupSun,seatLight,momentLabel} from './sundial.js'
+import {sectorPlan} from './sector.js'
+import {WebGLRenderer} from 'three'
+import {Viewer} from './view.js'
+import {P} from './materials.js'
+import {icon as I} from './icons.js'
+import {areas,levels,zone,wrap,clamp,place,side,occupied,proposal,nearest,code,cost,sectors} from './layout.js'
+const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q))
+const canvas=$('#scene'),root=$('#viewer'),dialog=$('#modal'),dock=$('#dock'),pins=$('#pins'),numbers=$('#numbers'),strip=$('#strip'),floor=$('#floor'),tip=$('#tip')
+const spot=$('#spot')
+const today=barcelonaNow().date
+const summer=Number(today.slice(0,4))+(today.slice(5)>'06-21'?1:0)+'-06-21'
+const st={tint:false,sun:solarDay(summer).at(17*60),mode:'map',n:2,l:1,s:24,seats:[],row:1,focus:null,flat:false,exterior:false,screens:false,max:345,level:-1,grid:false}
+let view,drag,renderer,hover,toastTimer,zoneHover,reference=0,gl=true,tour=null,plan=null
+const dial=setupSun(st,()=>{
+ view?.setSun(st.sun)
+ st.tint=true
+ if(st.grid){plan?.clear();plan?.light()}
+ else if(atMap())updateZoneLight()
+ else if(isEye())announceSeat()
+})
+const euros=n=>n+' €'
+const btn=(a,t,cls='',attrs='')=>'<button data-action="'+a+'" class="'+cls+'" '+attrs+'>'+t+'</button>'
+const ico=(a,i,t,cls='circle',attrs='')=>btn(a,I(i),cls,'title="'+t+'" aria-label="'+t+'" '+attrs)
+const off=x=>x?'disabled':''
+const allowed=(l,s)=>(st.level<0||l===st.level)&&cost(l,s)<=st.max
+const filtered=()=>st.level!==-1||st.max<345
+const atMap=()=>st.mode==='map'
+const isEye=()=>st.mode==='eye'
+const activeSeat=()=>st.focus??st.seats[0]
+const groupPrice=()=>cost(st.l,st.s)*st.seats.length
+const fullGroup=()=>st.seats.length===st.n
+function say(t){$('#live').textContent=t}
+function note(t){const e=$('#toast');clearTimeout(toastTimer);e.textContent=t;e.hidden=false;toastTimer=setTimeout(()=>e.hidden=true,3200)}
+function minLevel(s){
+ let arr=levels.filter(a=>allowed(a.id,s))
+ return arr.sort((a,b)=>a.price[zone(s)]-b.price[zone(s)])[0]?.id
+}
+function highlight(){
+ view?.chairs.filter(allowed,(l,s)=>zoneHover!==undefined?zone(s)===zoneHover&&l===minLevel(s):(l===hover?.l&&s===hover?.s))
+ view?.draw()
+}
+const countHTML=()=>'<div class="counter">'+ico('less','minus','Quitar una entrada','',off(st.n<=1))+'<b aria-live="polite">'+st.n+'</b>'+ico('more','plus','Añadir una entrada','',off(st.n>=6))+'</div>'
+function render(){
+ tip.hidden=true
+ root.dataset.mode=st.mode
+ dial.close()
+ root.classList.toggle('inSector',st.grid)
+ if(!st.grid){plan=null;floor.className='';floor.innerHTML=''}
+ root.querySelector('header').inert=st.grid||!!tour
+ canvas.inert=!!tour
+ canvas.setAttribute('aria-label',st.grid?'Butacas 3D del sector '+code(st.l,st.s)+'. Usa las flechas y pulsa Intro para sentarte.':'Estadio 3D interactivo. Usa las flechas para girar y las teclas más y menos para ampliar.')
+ root.classList.toggle('outside',st.exterior&&atMap())
+ $('[data-action=tour]').hidden=!gl||!atMap()
+ $('[data-action=media]').hidden=!gl
+ $('[data-action=media]').classList.toggle('hasVideo',!!view?.boards.video)
+ $('#steps').innerHTML=['Sector','Butaca','Vista','Resumen'].map((t,i)=>{
+  let k=atMap()?0:isEye()?2:1,act=['home','backSeats','eye','summary'][i]
+  return (i?'<em></em>':'')+btn(act,'<b>'+(i<k?I('check',15):i+1)+'</b>'+t,i===k?'current':i<k?'done':'',i===k?'aria-current="step"':off(i>=2&&!fullGroup()||atMap()&&i>0))
+ }).join('')
+ const switcher=(a,icon,text,sel)=>btn(a,I(icon,17)+text,sel?'on':'','aria-pressed="'+sel+'"')
+ $('#lower').innerHTML=atMap()&&gl?'<div class="switch">'+switcher('3d','cube','3D',!st.flat&&!st.exterior)+switcher('2d','map','2D',st.flat)+switcher('outside','stadium','Exterior',st.exterior)+'</div>':isEye()?'<div class="switch">'+switcher('roof','stadium',st.roof?'Campo':'Cubierta',!!st.roof&&!st.display)+switcher('screens','screen','Ver pantalla',!!st.display&&!!st.screens)+'</div>':''
+ $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar'):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
+ pins.innerHTML='';numbers.innerHTML='';strip.innerHTML=''
+ floor.hidden=gl&&!st.grid
+ if(atMap())renderMap()
+ else if(st.grid){dock.innerHTML='';renderPlan()}
+ else renderSeats()
+ dial.refresh()
+ view?.draw()
+}
+function renderMap(){
+ if(st.exterior){
+  dock.innerHTML='<div class="hint">'+I('orbit',18)+'Arrastra para recorrer el exterior</div><div class="dock facadebar">'+btn('front',I('stadium',18)+'Fachada','secondary')+btn('overhead',I('orbit',19)+'Cubierta','secondary')+btn('3d',I('seat',18)+'Elegir zona','primary')+'</div>'
+  return
+ }
+ let panels=[0,1,2,3].map(z=>{
+  let l=minLevel(z*12)
+  if(l==null)return ''
+  return '<div class="anchor" data-z="'+z+'"><svg width="1" height="1" aria-hidden="true"><line x1="0" y1="0" x2="0" y2="0"/></svg><i class="dot"></i>'+btn('area','<strong>'+areas[z]+'</strong><span>Desde <b>'+euros(cost(l,z*12))+'</b></span>','tag','data-z="'+z+'"')+'</div>'
+ }).join('')
+ pins.innerHTML=gl?panels:''
+ const hint=!gl||st.flat?'Elige un sector para ver todas sus butacas':'Arrastra para girar · Pulsa un sector para ver sus butacas'
+ dock.innerHTML='<div class="hint">'+I('orbit',18)+hint+'</div><div class="dock mapdock"><span class="row">'+I('ticket',22)+'Entradas</span>'+countHTML()+'<div class="divider"></div>'+btn('filters',I('filter',18)+'<span>Filtros</span>','filter'+(filtered()?' active':''),'aria-label="Filtros"')+btn('list',I('list',18)+'Ver zonas','primary')+'</div>'
+ if(!gl)fallbackMap()
+ updateZoneLight()
+ for(let el of $$('.anchor button')){
+  el.onpointerenter=()=>{clearHover();zoneHover=+el.dataset.z;highlight();markZone(zoneHover)}
+  el.onpointerleave=()=>clearHover()
+ }
+}
+function project(v){
+ if(tour)return
+ if(st.grid)return plan?.project?.(v,hover)
+ if(!atMap())return
+ let origin=v.screen([0,31,0])
+ for(let el of $$('.anchor')){
+  const z=+el.dataset.z,b=el.querySelector('button'),line=el.querySelector('line')
+  const d=z===2?48:46
+  let u=z*12
+  if(z===2)u+=st.flat||Math.cos(v.yaw)>0?3.26:-3.24
+  let a=v.screen(P(u,d,z===2?31.5:27.7)),edge=v.screen(P(u,74,52))
+  const x=a.x-origin.x,y=a.y-origin.y
+  let w=b.offsetWidth,h=b.offsetHeight
+  const hor=Math.abs(x)>1.45*Math.abs(y)
+  let tx=edge.x,ty=edge.y
+  if(hor){tx+=Math.sign(x)*(v.mobile?-24:w*.58);ty+=Math.sign(y)*(v.mobile?27:4)}
+  else{ty+=y<0?-(v.mobile?32:4):v.mobile?91:80;tx+=x*.07
+   if(!v.mobile&&z===2&&y>0&&!st.flat)tx+=Math.sign(x||1)*Math.min(83,v.w*.065)}
+  if(z===2&&!hor){
+   tx+=Math.sign(x||1)*Math.min(52,v.w*.044)
+   ty=y<0?edge.y-27:edge.y+74
+  }
+  const dist=Math.hypot(tx-a.x,ty-a.y)
+  if(dist<50){ty=a.y+Math.sign(y)*68}
+  tx=clamp(tx,w/2+(v.mobile?10:22),v.w-w/2-(v.mobile?10:22))
+  const short=v.h<620&&v.w>v.h
+  ty=clamp(ty,h/2+(short?33:v.mobile?109:76),v.h-h/2-(short?68:v.mobile?178:Math.max(136,v.h*.0315+117)))
+  if(v.mobile&&hor&&!short)ty=clamp(ty,h/2+122,v.h-h/2-187)
+  el.style.transform='translate('+a.x.toFixed(1)+'px,'+a.y.toFixed(1)+'px)'
+  b.style.left=(tx-a.x-w/2)+'px';b.style.top=(ty-a.y-h/2)+'px'
+  line.setAttribute('x2',tx-a.x);line.setAttribute('y2',ty-a.y)
+  el.style.visibility=!a.vis||a.x<-10||a.y<-10||a.x>v.w+10||a.y>v.h+10?'hidden':'visible'
+ }
+}
+async function load(){
+ $$('[data-icon]').forEach(i=>i.outerHTML=I(i.dataset.icon))
+ const crest=$('#crest');await crest.decode().catch(()=>{})
+ try{
+  renderer=new WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
+  view=new Viewer(canvas,crest,st,project,renderer)
+ }catch(err){console.error(err);gl=false;canvas.hidden=true;st.flat=true}
+ render()
+ if(!gl)note('WebGL 2 no está disponible. Se ha activado la vista simplificada.')
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{$('#loader').style.opacity=0;setTimeout(()=>$('#loader')?.remove(),500)}))
+}
+window.addEventListener('resize',()=>{plan?.fit();if(view){clearHover();view.size()}})
+load()
+function select(name,arr,chosen,label){
+ return '<label class="picker"><select id="'+name+'" aria-label="'+label+'">'+arr.map(([k,t,d])=>'<option value="'+k+'" '+(chosen==k?'selected ':'')+off(d)+'>'+t+'</option>').join('')+'</select>'+I('down',15)+'</label>'
+}
+function groupLabel(){
+ if(!st.seats.length)return 'Elige '+st.n+(st.n===1?' asiento':' asientos')
+ const contiguous=st.seats.at(-1)-st.seats[0]+1===st.seats.length
+ return (st.seats.length===1?'Butaca ':'Butacas ')+(contiguous&&st.seats.length>2?st.seats[0]+'–'+st.seats.at(-1):st.seats.join(', '))
+}
+function renderPlan(){
+ const {l,s}=st
+ const sectorsHere=sectors.filter(k=>allowed(l,k)).sort((a,b)=>code(l,a)-code(l,b))
+ const sector=select('sector',sectorsHere.map(k=>[k,side(k)+' · '+code(l,k)]),s,'Sector')
+ const tier=select('tier',levels.filter(e=>allowed(e.id,s)).map(e=>[e.id,e.name]),l,'Grada')
+ plan=sectorPlan(floor,st,{group:availableGroup,showTip,hideTip:()=>tip.hidden=true,choose,allowed,go,selector:sector+tier,quantity:countHTML(),webgl:gl,view,paint,clearHover,overSeat,say})
+ say(side(s)+', sector '+code(l,s)+', '+levels[l].rows+' filas. Elige una butaca.')
+}
+function moveSector(dir){
+ const list=sectors.filter(k=>allowed(st.l,k)).sort((a,b)=>code(st.l,a)-code(st.l,b))
+ if(list.length>1)go(st.l,list[wrap(list.indexOf(st.s)+dir,list.length)])
+}
+function renderSeats(){
+ const {l,s,row:r,seats}=st
+ if(!isEye())return
+ const change=btn('home',I('left',16)+'Sectores','pill back')
+ const selector='<div class="eyeheading"><strong>'+side(s)+' · '+code(l,s)+'</strong><span>Fila '+r+'</span>'+select('eyeSeat',seats.map(c=>[c,'Butaca '+c]),activeSeat(),'Cambiar vista de butaca')+'</div>'
+ strip.innerHTML=change+selector
+ const hint='<div class="hint">'+I('orbit',18)+'Arrastra para mirar · Pulsa otra butaca para cambiar</div>'
+ const info='<div class="amount"><div>'+groupLabel()+'</div><small>'+seats.length+' × '+euros(cost(l,s))+' <span>·</span> <b>'+euros(groupPrice())+'</b></small></div>'
+ dock.innerHTML=hint+'<div class="dock seatsdock">'+info+'<div class="actions">'+btn('backSeats',I('seat',19)+'Cambiar asientos','secondary')+btn('summary','Resumen','primary',off(!fullGroup()))+'</div></div>'
+ announceSeat()
+}
+function announceSeat(){
+ const {s,l,row,focus,sun}=st
+ say(side(s)+', sector '+code(l,s)+', fila '+row+', butaca '+focus+', '+momentLabel(sun)+', '+seatLight(st)+', '+euros(groupPrice()))
+}
+function updateZoneLight(){
+ for(const el of $$('.anchor button')){
+  const s=+el.dataset.z*12,l=minLevel(s)
+  if(l!=null)el.title='Sector '+code(l,s)+' · '+dayShare(l,s,st.sun)
+ }
+}
+function fallbackMap(){
+ floor.innerHTML='<div class="basic"><img alt="Interior del estadio" src="'+image('campo')+'"><div>'+areas.map((a,z)=>{
+  const s=z===4?6:z*12,l=minLevel(s)
+  return l==null?'':btn('area',a+' · '+euros(cost(l,s)),'pill','data-z="'+z+'"')
+ }).join('')+'</div></div>'
+}
+function paint(hi=[],over=null){
+ if(!view||atMap())return
+ view.chairs.paint(st.row,st.seats,hi,isEye()||st.grid,over);view.draw()
+}
+function fly(ms,kind=''){
+ if(!view)return
+ root.classList.toggle('flying',!!kind&&kind!=='focus')
+ view.update(ms,kind,()=>{root.classList.remove('flying');if(atMap()){view.chairs.setDetail();view.draw()}})
+}
+function clearHover(){
+ view?.chairs.clearMark()
+ spot.hidden=true
+ hover=null;zoneHover=undefined
+ tip.hidden=true;canvas.style.cursor=''
+ $$('.hit').forEach(el=>el.classList.remove('hit'))
+ if(atMap())highlight();else paint()
+}
+function go(l,s,r,c){
+ if(!allowed(l,s))return note('Esta zona queda fuera de tus filtros.')
+ const wasMap=atMap()
+ dialog.close()
+ clearHover()
+ // Solo el recorrido automático lleva una propuesta. En la selección
+ // manual aún no hay fila, butaca ni acceso al resumen.
+ const pick=tour?proposal(l,s,st.n,r,c):{row:0,seats:[],focus:null}
+ Object.assign(st,{l,s,mode:'seats',grid:!tour,...pick,roof:false,display:false})
+ if(view){
+  view.resetSection()
+  view.slide=0;view.closeZoom=tour?1.22:1;view.eyeZoom=1;view.pan=0;view.tilt=0
+  view.chairs.filter(()=>true,()=>false)
+  view.chairs.setDetail(l,s)
+ }
+ paint();render()
+ if(wasMap)fly(tour?3300:1680,'in')
+ else if(view)fly(clamp(470+view.current.p.distanceTo(view.pose().p)*5,470,1400),'focus')
+}
+function home(){
+ if(atMap())return reset()
+ say('Vista general del estadio')
+ dialog.close()
+ clearHover()
+ const wasPlan=st.grid
+ st.mode='map';st.grid=false;st.seats=[];st.focus=null
+ render();highlight();fly(wasPlan?1440:1740,'out')
+}
+function availableGroup(l,s,r,c){
+ if(!allowed(l,s)||occupied(l,s,r,c))return []
+ if(st.l===l&&st.s===s&&st.row===r&&st.seats.includes(c))return st.seats
+ return nearest(l,s,r,st.n,c,true)
+}
+function choose(c,r=st.row,l=st.l,s=st.s){
+ if(!allowed(l,s))return note('Esta zona queda fuera de tus filtros.')
+ if(occupied(l,s,r,c))return note('Esta butaca está ocupada.')
+ const seats=availableGroup(l,s,r,c)
+ if(!seats.length)return note('No quedan '+st.n+' butacas juntas aquí. Prueba en otra fila.')
+ const moving=isEye(),wasPlan=st.grid
+ const distance=moving?view.current.p.distanceTo(place(l,s,r,c)):0
+ clearHover()
+ Object.assign(st,{l,s,row:r,seats,focus:c,roof:false,display:false})
+ if(view){
+  view.slide=0
+  view.chairs.setDetail(l,s)
+  if(gl){
+   st.mode='eye';st.grid=false
+   view.pan=view.tilt=0;view.eyeZoom=1
+  }
+ }
+ paint();render()
+ if(!gl)return
+ if(moving)fly(clamp(300+Math.sqrt(distance)*78,330,1340),'hop')
+ else if(wasPlan)fly(1860,'sit')
+ else fly(830,'turn')
+}
+function changeView(eye){
+ if(!gl||atMap()||eye===isEye()||eye&&!fullGroup())return
+ st.mode=eye?'eye':'seats'
+ st.grid=!eye&&!tour
+ if(eye){st.roof=st.display=false;view.pan=0;view.tilt=0;view.eyeZoom=1}
+ else{view.slide=0;view.resetSection()}
+ clearHover();render();fly(tour?1190:eye?1860:1550,tour?'turn':eye?'sit':'plan')
+}
+function reset(){
+ if(!view)return
+ if(atMap()){view.yaw=st.exterior?.094:Math.PI-.235;view.pitch=st.exterior?-.023:view.defaultPitch();view.zoom=1}
+ else if(isEye()){view.pan=0;view.tilt=0;view.eyeZoom=1;st.roof=st.display=false;render()}
+ else{view.slide=0;view.closeZoom=1}
+ clearHover();fly(520)
+}
+function zoom(f,smooth=true,x,y){
+ if(!view||tour||view.anim?.kind)return
+ if(st.grid){clearHover();view.sectionZoom(f,x,y,smooth);return}
+ if(atMap())view.zoom=clamp(view.zoom*f,.73,3)
+ else if(isEye())view.eyeZoom=clamp(view.eyeZoom*f,.79,2.1)
+ else view.closeZoom=clamp(view.closeZoom*f,.68,1.8)
+ clearHover();fly(smooth?240:0)
+}
+const image=k=>window.CAMP_ASSETS?.[k]||'assets/'+k+'.webp'
+const photos=[
+ ['campo','Interior del estadio'],['fachada','Fachada principal'],['grada','Primera grada'],['aerea','Vista aérea'],['seccion','Sección de las gradas'],['gol','Exterior del gol'],['acceso','Acceso al estadio']
+]
+const closeButton=()=>ico('close','close','Cerrar')
+function pop(type,title,html,subtitle=''){
+ dialog.className=type
+ dialog.innerHTML='<div class="topline"><div><h2 id="modalTitle">'+title+'</h2>'+(subtitle?'<p>'+subtitle+'</p>':'')+'</div>'+closeButton()+'</div>'+html
+ if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0
+}
+function timeLabel(seconds){
+ const t=Math.floor(seconds)||0
+ return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+}
+function videoTime(){
+ if(!view?.preview||!dialog.open)return
+ const video=view.boards.video
+ if(!video||!Number.isFinite(video.duration))return
+ const slider=$('#videoTime')
+ slider.max=video.duration
+ slider.value=video.currentTime
+ $('#timing').textContent=timeLabel(video.currentTime)+' / '+timeLabel(video.duration)
+}
+function updateMedia(error=''){
+ const board=view.boards
+ st.screens=board.enabled
+ if(!view.preview||!dialog.open)return
+ const {video,enabled,paused,fill,pending}=board
+ $('#screenStatus').textContent=pending?'Abriendo vídeo…':video?board.name:enabled?'Escudo del FC Barcelona':'Pantallas apagadas'
+ $('#screenStatus').title=video?board.name:''
+ $('#mediaError').hidden=!error
+ $('#mediaError').textContent=error
+ $('#videoTools').hidden=!video
+ $('#videoToggle').innerHTML=paused||!enabled?I('play',18):I('pause',18)
+ $('#videoToggle').title=paused||!enabled?'Reproducir':'Pausar'
+ $('#videoToggle').setAttribute('aria-label',$('#videoToggle').title)
+ $('#fitVideo').value=fill?'fill':'fit'
+ $('#power').textContent=enabled?'Apagar':'Encender'
+ $('#power').setAttribute('aria-pressed',String(enabled))
+ $('#pickFile').innerHTML=I('film',19)+(video?'Cambiar vídeo':'Elegir vídeo')
+ $('#pickFile').className=video?'secondary':'primary'
+ $('#mediaDone').className=video?'primary':'secondary'
+ videoTime()
+ view.update()
+}
+function openMedia(){
+ if(!view)return
+ clearHover()
+ root.classList.add('programming')
+ view.preview=true
+ const board=view.boards
+ if(!board.video)view.screens(true)
+ const info='<div class="mediaSource">'+I('screen',18)+'<span id="screenStatus"></span>'+btn('power','','power','id="power"')+'</div>'
+ const input='<input type="file" id="videoFile" accept="video/*,.mp4,.webm,.mov,.m4v" hidden>'
+ const playback='<div id="videoTools" hidden><div class="videoTrack">'+btn('toggleVideo',I('play',18),'circle','id="videoToggle" aria-label="Reproducir"')+'<input type="range" id="videoTime" aria-label="Posición del vídeo" min="0" step=".01" value="0" max="1"><span id="timing"></span></div><div class="videoFit">'+select('fitVideo',[['fit','Ajustar al marco'],['fill','Rellenar pantalla']],board.fill?'fill':'fit','Encuadre del vídeo')+btn('removeVideo',I('trash',15)+'Quitar vídeo','removeVideo')+'</div></div>'
+ const actions='<div class="actions">'+btn('videoFile','','primary','id="pickFile" autofocus')+btn('close','Listo','secondary','id="mediaDone"')+'</div>'
+ pop('media','Pantallas del estadio',info+input+playback+'<p class="mediaNote">El vídeo se reproduce en las tres pantallas en bucle y sin sonido. Se queda en esta pestaña hasta que la recargues.</p><p id="mediaError" role="alert" hidden></p>'+actions)
+ $('#videoFile').onchange=e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(file)board.load(file)
+ }
+ $('#fitVideo').onchange=e=>board.setFit(e.target.value==='fill')
+ $('#videoTime').oninput=e=>{
+  if(board.video)board.video.currentTime=+e.target.value
+  videoTime()
+ }
+ board.onTime=videoTime
+ board.onChange=updateMedia
+ updateMedia()
+}
+function closeMedia(){
+ view.boards.cancel()
+ root.classList.remove('programming')
+ view.preview=false
+ if(isEye()&&st.screens){
+  st.roof=st.display=true;view.aimRoof(true,true)
+ }
+ render();view.update()
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!view)return
+ if(document.hidden)view.boards.setVisible(false)
+ else view.draw()
+})
+
+function gallery(i){
+ reference=wrap(i,photos.length)
+ const [k,desc]=photos[reference]
+ pop('gallery','Spotify Camp Nou','<div class="photo"><img alt="'+desc+'" src="'+image(k)+'">'+ico('prev','left','Imagen anterior')+ico('next','right','Imagen siguiente')+'</div><div class="between"><b>'+desc+'</b><small>'+(reference+1)+' / 7</small></div><div class="thumbs">'+photos.map(([t,d],j)=>btn('photo','<img alt="'+d+'" src="'+image(t)+'">',j===reference?'selected':'','data-i="'+j+'"')).join('')+'</div>','Imágenes del proyecto')
+}
+function help(){
+ const guidance=[
+  ['cube','Elige un sector',gl?'Gira la maqueta y pulsa en la grada. La cámara se coloca frente al sector y muestra todas las filas. También puedes entrar desde una etiqueta o desde «Ver zonas».':'Tu navegador necesita WebGL 2 para mostrar el estadio en 3D. En la vista simplificada puedes elegir una zona y consultar las butacas.'],
+  ['seat','Elige tu butaca',gl?'La fila 1 es la más próxima al césped. Usa «Filas» para acercarte a una fila o amplía con +, la rueda o dos dedos. Pulsa una butaca libre y la cámara te llevará hasta ella. La cruz indica ocupación y el guion indica que el grupo no cabe.':'Pulsa una butaca libre para seleccionarla. Si vas en grupo, las plazas se asignan juntas en la misma fila.'],
+  ['sun','Simula el sol y la sombra','Cambia la fecha y la hora local de Barcelona. El naranja indica sol directo y el azul, sombra. El cálculo supone cielo despejado y la cubierta terminada.'+(gl?' Desactiva «Sol y sombra» para recuperar los colores del estadio.':'')],
+  ...(gl?[
+   ['eye','Mira alrededor','Arrastra para girar y pulsa otra butaca libre para cambiarte. Pulsa la hora para consultar cuándo recibiría sol tu asiento. «Cambiar asientos» vuelve a mostrar el sector de frente.'],
+   ['screen','Pantallas','Elige un vídeo local para reproducirlo en bucle y sin sonido en los tres videomarcadores.']
+  ]:[])
+ ]
+ pop('help','Cómo elegir tus entradas',guidance.map(([ico,title,text])=>'<section>'+I(ico,24)+'<div><h3>'+title+'</h3><p>'+text+'</p></div></section>').join('')+'<div class="notice">'+I('info',19)+'<p>Demostración independiente del futuro estadio. Las vistas, la numeración, la disponibilidad y los precios son simulados. No se emiten entradas ni se realizan cobros.</p></div>')
+}
+function list(){
+ const desc=['Junto a la línea de banda','Detrás de la portería sur','En la banda de los banquillos','Detrás de la portería norte','Vista diagonal del campo']
+ const rows=areas.map((a,z)=>{
+  let s=z===4?6:z*12,l=minLevel(s)
+  if(l==null)return ''
+  return btn('area','<div class="zonepic z'+z+'"><i></i></div><span class="data"><b>'+a+'</b><small>'+desc[z]+'</small></span><span class="cost"><small>Desde</small>'+euros(cost(l,s))+'</span>'+I('right',17),'entry','data-z="'+z+'"')
+ }).join('')
+ pop('zones','Elige una zona','<div class="entries">'+rows+'</div><div class="between"><small>Precio por entrada · Simulación</small>'+btn('filters',I('filter',17)+'Filtros','pill')+'</div>',st.n+(st.n===1?' entrada':' entradas juntas'))
+}
+function area(z){
+ const s=z===4?6:z*12,l=minLevel(s)
+ if(l!==undefined)go(l,s)
+}
+function filters(){
+ const levelsUI=[[-1,'Todas'],...levels.map(l=>[l.id,l.name])]
+ pop('filters','Filtros','<div class="between"><label for="price">Máximo por entrada</label><b id="money">'+euros(st.max)+'</b></div><input id="price" type="range" min="45" max="345" step="5" value="'+st.max+'"><div class="between"><small>45 €</small><small>345 €</small></div><h3>Grada</h3><div class="choices">'+levelsUI.map(([i,t])=>btn('opt',t,'pill','data-l="'+i+'" aria-pressed="'+(i===st.level)+'"')).join('')+'</div><div class="actions">'+btn('clear','Limpiar','secondary')+btn('apply','Aplicar filtros','primary')+'</div>')
+ document.querySelector('#price').oninput=updateFilters
+ updateFilters()
+}
+function updateFilters(){
+ let max=+$('#price').value
+ let l=+$('.choices [aria-pressed=true]').dataset.l
+ $('#money').textContent=euros(max)
+ let total=areas.filter((a,z)=>levels.some(e=>(l===-1||l===e.id)&&e.price[z]<=max)).length
+ let apply=$('[data-action=apply]')
+ apply.textContent=total?(total===1?'Ver 1 zona':'Ver '+total+' zonas'):'Sin zonas'
+ apply.disabled=!total
+}
+function summary(){
+ if(!fullGroup()||atMap())return
+ let {l,s,row:r,n}=st
+ let ticket='<div class="ticketimage"><img alt="Fachada del Spotify Camp Nou" src="'+image('fachada')+'"><div><b>Spotify Camp Nou</b><span>'+side(s)+' · '+levels[l].name+'</span></div></div>'
+ ticket+='<div class="ticketSun">'+I(st.sun.night?'moon':seatLight(st)==='En sombra'?'shade':'sun',18)+momentLabel(st.sun)+' · '+st.seats.map(c=>'N.º '+c+' '+seatLight(st,c).toLowerCase()).join(' · ')+'</div>'
+ let cols=[['Sector',code(l,s)],['Fila',r],['Butaca'+(n>1?'s':''),st.seats.join(', ')]]
+ ticket+='<div class="ticketdata">'+cols.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')+'</div>'
+ ticket+='<div class="between"><span>'+n+(n===1?' entrada':' entradas')+' × '+euros(cost(l,s))+'</span><strong>'+euros(groupPrice())+'</strong></div>'
+ pop('summary','Tu selección',ticket+'<div class="notice">'+I('info',19)+'<p>Simulación sin reserva ni pago. Las vistas y los precios son orientativos.</p></div><div class="actions">'+btn('edit','Cambiar','secondary')+btn('save',I('save',18)+'Guardar resumen','primary')+'</div>')
+}
+function save(){
+ const {l,s,row:r,n}=st
+ const text=['SPOTIFY CAMP NOU','Resumen de la selección','',side(s)+' · '+levels[l].name,'Sector '+code(l,s)+' · Fila '+r,groupLabel(),momentLabel(st.sun)+' · Barcelona',...st.seats.map(c=>'Butaca '+c+' · '+seatLight(st,c)),n+' × '+euros(cost(l,s))+' = '+euros(groupPrice()),'','Simulación. Este resumen no es una entrada ni confirma una reserva.'].join('\n')
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}))
+ a.download='Camp-Nou-'+code(l,s)+'-fila-'+r+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button[data-action]')
+ if(!b||b.disabled)return
+ const {action:a,z,i}=b.dataset
+ if(tour&&a!=='stopTour'||!tour&&view?.anim?.kind&&view.anim.kind!=='focus')return
+ switch(a){
+  case 'less':case 'more':
+   st.n=clamp(st.n+(a==='less'?-1:1),1,6)
+   if(st.grid){st.seats=[];st.focus=null;st.row=0;paint()}
+   render();break
+  case 'nextSector':moveSector(1);break
+  case 'previousSector':moveSector(-1);break
+  case 'bigPlan':plan.scale(1.55);break
+  case 'smallPlan':plan.scale(1/1.55);break
+  case 'fitPlan':plan.scale(0);break
+  case '3d':case '2d':case 'outside':{
+   if(st.exterior===(a==='outside')&&st.flat===(a==='2d'))return
+   const outer=st.exterior||a==='outside'
+   st.flat=a==='2d';st.exterior=a==='outside'
+   if(outer){view.yaw=st.exterior?.094:Math.PI-.235;view.pitch=st.exterior?-.023:view.defaultPitch()}
+   view.zoom=1;clearHover();render();fly(outer?0:780);break
+  }
+  case 'front':case 'overhead':
+   view.yaw=a==='front'?.012:-.36;view.pitch=a==='front'?-.068:1.04;view.zoom=a==='front'?1.22:.94
+   fly(1130);break
+  case 'roof':
+   st.display=false;st.roof=!st.roof;view.aimRoof(st.roof)
+   render();fly(830);break
+  case 'screens':
+   st.roof=st.display=st.screens=true;view.screens(true)
+   view.aimRoof(true,true);fly(810);render();break
+  case 'media':openMedia();break
+  case 'videoFile':$('#videoFile').click();break
+  case 'toggleVideo':view.boards.toggle();break
+  case 'power':view.screens(!st.screens);updateMedia();break
+  case 'removeVideo':view.boards.remove();view.screens(true);updateMedia();$('#pickFile').focus();break
+  case 'gallery':gallery(0);break
+  case 'tour':runTour();break
+  case 'stopTour':endTour();break
+  case 'help':help();break
+  case 'prev':gallery(reference-1);break
+  case 'next':gallery(reference+1);break
+  case 'photo':gallery(+i);break
+  case 'close':dialog.close();break
+  case 'zoomIn':zoom(1.18);break
+  case 'zoomOut':zoom(1/1.18);break
+  case 'reset':reset();break
+  case 'full':
+   try{
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen()
+    else throw Error()
+   }catch{note('La pantalla completa no está disponible en este navegador.')}
+   break
+  case 'filters':filters();break
+  case 'opt':
+   $$('.choices button').forEach(x=>x.setAttribute('aria-pressed',x===b));updateFilters();break
+  case 'clear':$('#price').value=345;$('.choices button').click();break
+  case 'apply':
+   st.level=+$('.choices [aria-pressed=true]').dataset.l;st.max=+$('#price').value
+   dialog.close();clearHover();render();break
+  case 'list':list();break
+  case 'area':area(+z);break
+  case 'home':home();break
+  case 'eye':changeView(true);break
+  case 'backSeats':changeView(false);break
+  case 'summary':summary();break
+  case 'save':save();break
+  case 'edit':dialog.close();changeView(false);break
+ }
+})
+document.addEventListener('fullscreenchange',()=>{render();view?.size()})
+document.addEventListener('change',e=>{
+ const k=+e.target.value
+ if(e.target.id==='tier')go(k,st.s)
+ if(e.target.id==='sector')go(st.l,k)
+ if(e.target.id==='eyeSeat'){clearHover();st.focus=k;dial.refresh();announceSeat();fly(365,'hop')}
+})
+dialog.addEventListener('click',e=>{
+ const r=dialog.getBoundingClientRect()
+ if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close()
+})
+dialog.addEventListener('close',()=>{
+ if(view?.preview)closeMedia()
+ clearHover()
+})
+function showTip(x,y,t){
+ tip.innerHTML=t;tip.hidden=false
+ tip.style.left=clamp(x+17,10,innerWidth-tip.offsetWidth-12)+'px'
+ tip.style.top=(y<78?y+20:y-tip.offsetHeight-19)+'px'
+}
+function markZone(z){
+ const s=z===4?6:z*12,l=minLevel(s)
+ if(l===undefined)return
+ const rect=$('.tag[data-z="'+z+'"]').getBoundingClientRect()
+ showTip(rect.x,rect.y,'Sector '+code(l,s)+' · '+levels[l].name+' <b>'+dayShare(l,s,st.sun)+'</b>')
+}
+function overSeat(p,x,y){
+ const {l,s,r,c}=p
+ const group=availableGroup(l,s,r,c)
+ const ready=!!group.length
+ canvas.style.cursor=ready?'pointer':'not-allowed'
+ if(!hover||hover.l!==l||hover.s!==s||hover.r!==r||hover.c!==c){
+  view.chairs.clearMark()
+  hover=p
+  paint(group,{l,s,r,c,ready})
+  view.chairs.mark(l,s,r,c,ready)
+  spot.hidden=st.grid
+  spot.classList.toggle('blocked',!ready)
+ }
+ spot.style.left=x+'px';spot.style.top=y+'px'
+ const label=!allowed(l,s)?'Fuera del filtro':p.busy?'Ocupada':!ready?'Sin '+st.n+' juntas':exposure(place(l,s,r,c),st.sun)+' · '+euros(cost(l,s))
+ showTip(x,y,'Sector '+code(l,s)+' · Fila '+r+' · Butaca '+c+' <b>'+label+'</b>')
+}
+function pointAt(x,y){
+ if(!view||tour||view.anim||dialog.open||drag)return
+ const p=view.pick(x,y)
+ if(!p||atMap()&&!allowed(p.l,p.s)){if(hover)clearHover();return}
+ canvas.style.cursor=p.busy?'not-allowed':'pointer'
+ if(atMap()){
+  if(hover?.s!==p.s||hover?.l!==p.l){
+   hover=p;highlight()
+   $$('.tag').forEach(e=>e.classList.toggle('hit',+e.dataset.z===zone(p.s)))
+  }
+  const {l,s}=p
+  showTip(x,y,side(s)+' · Sector '+code(l,s)+' · '+levels[l].short+' <b>'+dayShare(l,s,st.sun)+' · '+euros(cost(l,s))+'</b>')
+ }else overSeat(p,x,y)
+}
+const pointers=new Map()
+let pinch,moveTick,lastPointer
+const distance=()=>{let [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
+canvas.onpointerdown=e=>{
+ if(!view||tour||view.anim?.kind&&view.anim.kind!=='focus'||e.button!==0)return
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId)
+ clearHover()
+ if(pointers.size>=2){drag=null;pinch=distance();return}
+ drag={x:e.clientX,y:e.clientY,a:view.yaw,b:view.pitch,pan:view.pan,tilt:view.tilt,section:{...view.section},moved:false}
+}
+canvas.onpointermove=e=>{
+ const x=e.clientX,y=e.clientY
+ if(!pointers.has(e.pointerId)){
+  lastPointer={x,y}
+  if(!drag&&e.pointerType!=='touch'&&!moveTick)moveTick=requestAnimationFrame(()=>{moveTick=null;if(!drag)pointAt(lastPointer.x,lastPointer.y)})
+  return
+ }
+ pointers.set(e.pointerId,{x,y})
+ if(pointers.size===2){
+  const n=distance(),[a,b]=pointers.values();if(pinch>0)zoom(n/pinch,false,(a.x+b.x)/2,(a.y+b.y)/2);pinch=n;return
+ }
+ if(!drag)return
+ const dx=x-drag.x,dy=y-drag.y
+ if(!drag.moved&&Math.hypot(dx,dy)<5)return
+ drag.moved=true;canvas.classList.add('moving')
+ if(atMap()){
+  if(st.flat)return
+  view.yaw=drag.a-dx*.006
+  view.pitch=clamp(drag.b+dy*.004,st.exterior?-.08:.49,1.52)
+ }else if(st.grid){
+  view.dragSection(drag.section,dx,dy)
+ }else if(isEye()){
+  view.pan=drag.pan+dx*.0046;view.tilt=clamp(drag.tilt+dy*.0037,-.67,1.58)
+ }
+ view.update()
+}
+function release(e){
+ pointers.delete(e.pointerId)
+ const prev=drag;drag=null
+ canvas.classList.remove('moving')
+ if(e.type==='pointercancel'||!prev||prev.moved||view.anim?.kind&&view.anim.kind!=='focus')return
+ const p=view.pick(e.clientX,e.clientY)
+ if(!p)return
+ if(atMap())go(p.l,p.s)
+ else choose(p.c,p.r,p.l,p.s)
+}
+canvas.onpointerup=canvas.onpointercancel=release
+canvas.onpointerleave=()=>{
+ if(moveTick){cancelAnimationFrame(moveTick);moveTick=null}
+ if(!drag&&hover)clearHover()
+}
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(clamp(-e.deltaY*.0025,-.2,.2)),false,e.clientX,e.clientY)},{passive:false})
+document.addEventListener('keydown',e=>{
+ const k=e.key
+ if(tour){if(k==='Escape'||k===' ')endTour();return}
+ if(dialog.open){
+  if(dialog.className==='gallery'&&(k==='ArrowRight'||k==='ArrowLeft'))gallery(reference+(k==='ArrowRight'?1:-1))
+  return
+ }
+ if(view?.anim?.kind)return
+ if(k==='Escape'){if(isEye())changeView(false);else if(!atMap())home();else reset();return}
+ if(e.target.matches('input,select')||e.metaKey||e.ctrlKey)return
+ if(st.grid){
+  if(k==='+'||k==='=')plan?.scale(1.55)
+  if(k==='-')plan?.scale(1/1.55)
+  if(k==='0')plan?.scale(0)
+  plan?.keyboard?.(e)
+  return
+ }
+ if(!view)return
+ if(k==='+'||k==='=')zoom(1.15)
+ if(k==='-')zoom(1/1.15)
+ if(!k.startsWith('Arrow'))return
+ const dx=k==='ArrowRight'?1:k==='ArrowLeft'?-1:0,dy=k==='ArrowUp'?1:k==='ArrowDown'?-1:0
+ if(atMap()&&!st.flat){clearHover();view.yaw+=dx*.13;view.pitch=clamp(view.pitch+dy*.08,st.exterior?-.08:.49,1.52)}
+ if(isEye()){clearHover();view.pan-=dx*.13;view.tilt=clamp(view.tilt+dy*.065,-.67,1.58)}
+ fly(170)
+})
+
+// Recorrido de presentación. La selección manual queda intacta al volver.
+function endTour(){
+ if(!tour)return
+ const {before,orbit}=tour
+ tour=null
+ Object.assign(st,before)
+ Object.assign(view,orbit);view.screens(!!st.screens)
+ view.chairs.setDetail()
+ $('#tour').hidden=true
+ root.classList.remove('touring','flying')
+ for(const e of root.children)if(e.id!=='tour')e.inert=false
+ clearHover();render();view.update();say('Vista general del estadio')
+ $('[data-action=tour]').focus({preventScroll:true})
+}
+function runTour(){
+ if(!view||tour||!atMap())return
+ const before={...st},orbit={yaw:view.yaw,pitch:view.pitch,zoom:view.zoom}
+ tour={before,orbit}
+ const session=tour
+ clearHover()
+ root.classList.add('touring')
+ for(const e of root.children)if(e.id!=='tour')e.inert=true
+ Object.assign(st,{flat:false,exterior:true,max:345,level:-1,n:2,screens:!!view.boards.video&&st.screens});view.screens(st.screens)
+ Object.assign(view,{yaw:-.19,pitch:-.045,zoom:1.12})
+ view.chairs.filter(()=>true,()=>false)
+ view.update()
+ const panel=$('#tour')
+ panel.hidden=false
+ panel.innerHTML='<div class="tourLabel">Spotify Camp Nou</div><div class="tourbar"><div></div></div>'+btn('stopTour',I('close',17)+'Salir','pill')
+ const track=$('.tourbar div'),label=$('.tourLabel')
+ $('#tour button').focus({preventScroll:true})
+ const t0=performance.now()
+ let phase=0
+ function animate(t){
+  if(session!==tour)return
+  const sec=(t-t0)/1000,curve=x=>(1-Math.cos(Math.PI*clamp(x,0,1)))/2
+  track.style.width=clamp(sec/24*100,0,100)+'%'
+  if(sec<5.6){
+   const f=curve(sec/5.6)
+   view.yaw=-.19+f*.4;view.pitch=-.045+f*.985;view.zoom=1.12-f*.06;view.update()
+   if(sec>2.6)label.textContent='Cubierta panorámica'
+  }else if(phase===0){
+   phase=1;go(1,0,20)
+   label.textContent='Lateral · Sector '+code(1,0)+' · Fila '+st.row
+  }else if(sec>8.95&&sec<10.9&&!view.anim){
+   label.textContent=groupLabel()+' · '+euros(groupPrice())
+  }else if(sec>=10.9&&phase===1){
+   phase=2;changeView(true);label.textContent='Vista desde la butaca '+activeSeat()
+  }else if(sec>12.35&&sec<21.45&&!view.anim){
+   const f=curve((sec-12.35)/9.1)
+   view.pan=.44*Math.sin(f*Math.PI*2);view.tilt=.65*curve((f-.25)/.32)*(1-curve((f-.62)/.33))
+   view.eyeZoom=1-.18*Math.sin(f*Math.PI);view.update()
+   if(sec>=17&&phase===2){phase=3;if(!view.boards.video)view.screens(true);label.textContent='Videomarcadores'}
+   if(sec>=19.4)label.textContent='Spotify Camp Nou'
+  }else if(sec>=21.45&&phase<4){
+   phase=4;st.exterior=false;Object.assign(view,{yaw:Math.PI-.235,pitch:view.defaultPitch(),zoom:1});home()
+  }
+  if(sec>24){endTour();return}
+  requestAnimationFrame(animate)
+ }
+ requestAnimationFrame(animate)
+}

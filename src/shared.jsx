@@ -364,7 +364,7 @@ export const Tabs = ({ tabs, value, onChange }) => (
 );
 
 // barra flotante de herramientas sobre la escena (estilo barra de marcado)
-// items: [{ key, label, icon, active, onClick, dot, shortcut } | { sep: true }]
+// items: [{ key, label, icon, active, disabled, onClick, dot, shortcut } | { sep: true }]
 export const ToolBar = ({ items, hidden, offsetX = 0, label }) => (
   <div
     className={`t3d-toolbar${hidden ? ' is-hidden' : ''}`}
@@ -379,7 +379,8 @@ export const ToolBar = ({ items, hidden, offsetX = 0, label }) => (
       ) : (
         <button
           key={it.key}
-          aria-pressed={!!it.active}
+          aria-pressed={it.active}
+          disabled={it.disabled}
           title={it.shortcut ? `${it.label} (${it.shortcut})` : it.label}
           onClick={it.onClick}
         >

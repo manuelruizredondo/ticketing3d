@@ -1,0 +1,325 @@
+import {frameSection,newSection,limitView,zoomSection} from './section-camera.js'
+import * as T from 'three'
+import {N,TAU,place,point,eyeHeight,levels,layout,clamp,wrap} from './layout.js'
+import {flight,smooth,ease,arrive,sitDown} from './flight.js'
+import {canopy} from './canopy.js'
+import {daylight,sky,lightRig} from './daylight.js'
+import {glowMap} from './materials.js'
+import {exterior,plaza,cutaway} from './exterior.js'
+import {structure} from './shell.js'
+import {occlusion} from './picking.js'
+import {Seating} from './seating.js'
+const V=(x,y,z)=>new T.Vector3(x,y,z), UP=V(0,1,0),look=(p,q)=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(p,q,UP))
+const mix=(a,b,t)=>a+(b-a)*t
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+export class Viewer{
+ constructor(el,crest,state,project,renderer){
+  this.el=el;this.state=state;this.project=project
+  this.r=renderer
+  this.camera=new T.PerspectiveCamera(42,1,.04,2100)
+  this.scene=new T.Scene()
+  const bowl=new T.Group(),lights=glowMap()
+  this.roof=new T.Group()
+  this.ground=new T.Group()
+  this.scene.add(bowl,this.roof,this.ground)
+  this.blocked=occlusion(structure(bowl,crest))
+  this.chairs=new Seating(bowl,crest)
+  this.amount=daylight(bowl)
+  this.boards=canopy(this.roof,lights,crest)
+  this.boards.draw=()=>this.draw()
+  this.screens=on=>this.boards.enable(on)
+  this.facade=exterior(this.scene,lights,crest)
+  this.cap=cutaway(this.scene,lights)
+  this.sky=sky(this.scene,this.amount,()=>{this.r.initTexture(this.sky.material.map);this.draw()})
+  this.haze=new T.FogExp2('#cfdeef',.00164)
+  this.haze.density=0
+  this.scene.fog=this.haze
+  this.ray=new T.Raycaster()
+  this.yaw=Math.PI-.235;this.pitch=this.defaultPitch();this.zoom=1
+  this.section=newSection();this.viewport={top:100,bottom:600}
+  this.pan=0;this.tilt=0;this.closeZoom=1;this.eyeZoom=1;this.slide=0
+  this.vec=V(0,0,0);this.frame=0
+  this.setSun=lightRig(this)
+  this.setSun(state.sun)
+  this.size()
+  this.prepare()
+ }
+ prepare(){
+  // Primer dibujo de un píxel bajo la pantalla de carga. El controlador
+  // crea los programas, texturas y buffers de detalle antes del primer clic.
+  const r=this.r
+  this.roof.visible=true
+  this.chairs.detail.visible=true
+  // La explanada también se crea aquí. Hacerlo al pulsar «Exterior»
+  // congelaba la imagen unos 300 ms.
+  plaza(this.ground)
+  this.ground.visible=true
+  const ground=[]
+  this.ground.traverse(o=>{if(o.frustumCulled){o.frustumCulled=false;ground.push(o)}})
+  for(const m of this.chairs.detail.children)m.count=1
+  r.setScissor(0,0,1,1)
+  r.setScissorTest(true)
+  try{r.render(this.scene,this.camera)}
+  finally{
+   r.setScissorTest(false)
+   this.chairs.detail.visible=false
+   for(const o of ground)o.frustumCulled=true
+   this.settle()
+  }
+ }
+ defaultPitch(){return this.el.clientWidth/this.el.clientHeight>1.45?.68:.748}
+ size(){
+  this.w=this.el.clientWidth;this.h=this.el.clientHeight
+  this.r.setPixelRatio(Math.min(window.devicePixelRatio||1,this.w>1800?1.25:this.w>720?1.5:2))
+  this.r.setSize(this.w,this.h,false)
+  this.camera.aspect=this.w/this.h
+  if([.68,.748].includes(this.pitch))this.pitch=this.defaultPitch()
+  this.mobile=this.w<=720
+  this.cancel();this.el.parentElement.classList.remove('flying');if(this.state.mode==='map')this.chairs.setDetail();this.update(0)
+ }
+ overview(){
+  if(this.state.exterior){
+   const b=this.pitch,a=this.yaw
+   const k=smooth(b,-.052,.48),radius=mix(211,342,k)
+   const aim=V(0,mix(26,30,k),0)
+   const p=V(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)).multiplyScalar(radius).add(aim)
+   const landscape=this.w/this.h>=1
+   const factor=mix(landscape?.887:.84,.495,k)
+   const fov=2*Math.atan(Math.max(mix(.566,.36,k),factor*this.h/this.w,.46*Math.sin(b)+.092)/this.zoom)*180/Math.PI
+   return {p,q:look(p,aim),fov,dx:0,dy:this.mobile?-11:-8}
+  }
+  const flat=this.state.flat
+  const portrait=this.w/this.h<.85
+  let a=flat?0:this.yaw,b=flat?Math.PI/2-.0001:this.pitch
+  const t=V(0,28,0),dist=flat?1150:465
+  const p=V(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)).multiplyScalar(dist).add(t)
+  const q=look(p,t),inv=q.clone().invert()
+  let x0=1,y0=1,x1=-1,y1=-1
+  for(let i=0;i<96;i++){
+   for(let [d,h] of [[75.3,52.4],[68,1.3]]){
+    const [x,z]=point(i/2,d)
+    const v=V(x,h,z).sub(p).applyQuaternion(inv)
+    x0=Math.min(x0,v.x/-v.z);x1=Math.max(x1,v.x/-v.z)
+    y0=Math.min(y0,v.y/-v.z);y1=Math.max(y1,v.y/-v.z)
+   }
+  }
+  const gutter= this.mobile?10:Math.min(144,this.w*.127)
+  const top=this.h<620&&this.w>this.h?62:this.mobile?92:Math.max(92,this.h*.114)
+  const bottom=this.h<620&&this.w>this.h?70:this.mobile?159:Math.max(144,this.h*.148)
+  const availH=Math.max(this.h-top-bottom,this.h*.49)
+  const scale=Math.min((this.w-gutter*2)/(x1-x0),availH/(y1-y0))*this.zoom
+  const fov=2*Math.atan(this.h*.5/scale)*180/Math.PI
+  return {p,q,fov,dx:-(x0+x1)*.5*scale,dy:(y0+y1)*.5*scale+(top-bottom)*.5+(portrait?12:0)}
+ }
+ seatPose(eye=false){
+  const {l,s,row,seats,focus}=this.state
+  const selected=focus??seats[0]??Math.ceil(layout[l][s].cols/2)
+  let c=eye?selected:clamp((seats.length?(seats[0]+seats[seats.length-1])/2:this.state.center||selected)+this.slide,1,layout[l][s].cols)
+  const a=place(l,s,row,c),out=V(a.nx,0,a.nz)
+  if(eye){
+   const p=V(a.x,a.y+eyeHeight,a.z)
+   const fov=(this.mobile?91:76)/this.eyeZoom
+   const dir=V(-a.x,0,-a.z).normalize().applyAxisAngle(UP,this.pan)
+   dir.y=Math.tan(clamp(-Math.atan2(p.y-1,Math.hypot(a.x,a.z))*.585+this.tilt,-1.5,1.559))
+   return {p,q:look(p,p.clone().add(dir)),fov,dx:0,dy:this.mobile?-24:-4}
+  }
+  const t=V(a.x,a.y+.52,a.z)
+  const span=(Math.max(this.mobile?4.8:5.95,this.state.n+1.66))*a.spacing
+  const fov=this.mobile?59:43
+  const offset=this.mobile?-.016:-.034
+  const dist=Math.max(1.9,span/2/Math.tan(fov*Math.PI/360)*this.h/this.w)/this.closeZoom
+  const b=.353
+  const p=t.clone().addScaledVector(out,-dist*Math.cos(b)).addScaledVector(UP,dist*Math.sin(b))
+  return {p,q:look(p,t),fov,dx:0,dy:offset*this.h,target:t,out}
+ }
+ aimRoof(up,displays=false){
+  const p=this.seatPose(true).p,radius=Math.hypot(p.x,p.z)
+  const base=Math.atan2(p.y-1,radius)*.585
+  this.pan=0
+  this.tilt=up?base+Math.atan2(59-p.y,radius):0
+  this.eyeZoom=up?.91:1
+  if(displays){
+   const angles=[0,2*Math.PI/3,4*Math.PI/3]
+   const points=angles.map(a=>V(51*Math.sin(a),61.3,-45*Math.cos(a)))
+   const far=points.sort((a,b)=>b.distanceToSquared(p)-a.distanceToSquared(p))[0]
+   const d=far.sub(p)
+   this.pan=Math.atan2(d.x,d.z)-Math.atan2(-p.x,-p.z)
+   this.pan=Math.atan2(Math.sin(this.pan),Math.cos(this.pan))
+   this.tilt=base+Math.atan2(d.y,Math.hypot(d.x,d.z))
+   this.eyeZoom=this.mobile?1.84:2
+  }
+ }
+ pose(){
+  if(this.preview){
+   const p=V(0,22,12)
+   const panel=document.querySelector('dialog.media[open]')?.getBoundingClientRect()
+   const side=this.h<=550&&this.w>this.h
+   const top=side?8:this.mobile?68:32
+   const bottom=side?this.h-8:(panel?.top??this.h*.53)-18
+   const width=side?(panel?.left??this.w*.5)-10:this.w
+   const fov=2*Math.atan(Math.max(.237,.319*this.h/width,.119*this.h/Math.max(100,bottom-top)))*180/Math.PI
+   return {p,q:look(p,V(0,61,-44)),fov,dx:(width-this.w)*.5,dy:(top+bottom-this.h)*.5}
+  }
+  if(this.state.mode==='map')return this.overview()
+  if(this.state.grid)return frameSection(this.state.l,this.state.s,this.w,this.h,this.viewport,this.section)
+  return this.seatPose(this.state.mode==='eye')
+ }
+ resetSection(){
+  this.section=newSection()
+ }
+ focusRow(row){
+  if(this.anim?.kind&&this.anim.kind!=='focus')return
+  this.resetSection()
+  this.section.row=row
+  this.update(730,'focus')
+ }
+ sectionZoom(factor,x=this.w/2,y=(this.viewport.top+this.viewport.bottom)/2,smooth=true){
+  if(this.anim?.kind||!this.state.grid)return
+  if(factor===0){this.resetSection();this.update(620,'focus');return}
+  else zoomSection(this.section,this.pose(),factor,x-this.w/2,y-(this.viewport.top+this.viewport.bottom)/2)
+  this.update(smooth?255:0)
+ }
+ dragSection(start,dx,dy){
+  const a=this.section
+  if(a.zoom>1.003){
+   const {width,height}=this.pose()
+   a.x=start.x+dx/width
+   a.y=start.y+dy/height
+   limitView(a)
+  }else{
+   const limit=a.row?.48:1.02
+   a.yaw=clamp(start.yaw-dx*.0032,-limit,limit)
+   a.tilt=clamp(start.tilt+dy*.002,-.042,.52)
+  }
+ }
+ apply(v){
+  const c=this.camera
+  c.near=Math.max(.065,(v.p.y-80)*.14);c.position.copy(v.p);c.quaternion.copy(v.q);c.fov=v.fov
+  c.setViewOffset(this.w,this.h,-v.dx,-v.dy,this.w,this.h)
+  c.updateMatrixWorld()
+  this.current=v
+ }
+ lighting(indoor,outer=false,covered=indoor>.04||outer){
+  this.amount.value=indoor
+  this.sky.visible=this.roof.visible=covered
+  this.haze.density=outer?.00103:0
+  this.cap.visible=!this.roof.visible
+  this.facade.material.color.copy(this.facadeTint).multiplyScalar(this.cap.visible?.62:1)
+  this.ground.visible=outer
+ }
+ settle(){
+  if(this.preview){this.lighting(1);return}
+  const map=this.state.mode==='map'
+  this.chairs.distanceMode(map)
+  this.blendSection(this.state.grid?1:0)
+  this.lighting(map&&!this.state.exterior?0:1,map&&this.state.exterior)
+ }
+ blendSection(f){
+  this.chairs.mixSelection(f)
+  this.amount.context.value=1-.94*f
+ }
+ cancel(){this.anim=null}
+ update(ms=0,kind='',onEnd){
+  const to=this.pose(),from=this.current
+  this.cancel()
+  if(!ms||!from||reduced.matches){
+   this.apply(to);this.settle()
+   this.draw();if(onEnd)onEnd()
+   return
+  }
+  let curve
+  if(kind==='in'||kind==='out'){
+   const [map,seat]=kind==='in'?[from,to]:[to,from]
+   curve=seat.target?flight(map,seat):arrive(map,seat)
+  }else if(kind==='sit'||kind==='plan'){
+   curve=kind==='sit'?sitDown(from,to,this.h):sitDown(to,from,this.h)
+  }else this.settle()
+  if(kind==='hop')ms=Math.max(ms,from.q.angleTo(to.q)*318)
+  this.anim={ms,from,to,kind,onEnd,curve}
+  this.draw()
+ }
+ draw(){
+  if(!this.frame)this.frame=requestAnimationFrame(t=>this.tick(t))
+ }
+ tick(t){
+  this.frame=0
+  let done
+  if(this.anim){
+   this.anim.start??=t
+   let {ms,start,from:a,to:b,kind,onEnd,curve}=this.anim
+   const v=clamp((t-start)/ms,0,1)
+   if(curve){
+    const f=kind==='in'||kind==='sit'?v:1-v
+    const pose=curve(f)
+    this.apply(pose)
+    // El selector es una maqueta abierta. Nunca interponer la cubierta
+    // entre la cámara y la grada. El recorrido exterior sí cruza el óculo.
+    const exterior=!!this.state.exterior,inside=kind==='sit'||kind==='plan'
+    const sector=inside||a.sector||b.sector
+    if(sector)this.blendSection(inside?1-smooth(f,.09,.63):smooth(f,.39,.91))
+    this.lighting(exterior||inside?1:ease(f),exterior&&pose.p.y>53,exterior||inside||pose.p.y<52.6&&f>.55)
+   }else{
+    const k=ease(v),pos=a.p.clone().lerp(b.p,k),q=a.q.clone().slerp(b.q,k)
+    if(kind==='turn')pos.y+=Math.sin(Math.PI*k)*.32
+    if(kind==='hop'){
+     const span=a.p.distanceTo(b.p)
+     pos.y+=Math.sin(Math.PI*k)*Math.min(.68,span*.048)
+    }
+    this.apply({p:pos,q,sector:b.sector,side:b.side,fov:mix(a.fov,b.fov,k),dx:mix(a.dx,b.dx,k),dy:mix(a.dy,b.dy,k)})
+   }
+   if(v<1)this.draw()
+   else {this.anim=null;this.apply(b);this.settle();done=onEnd}
+  }
+  this.sky.position.copy(this.camera.position)
+  this.boards.setVisible(this.roof.visible&&(this.preview||this.state.mode==='eye'||this.state.exterior)&&!document.hidden)
+  this.r.render(this.scene,this.camera)
+  if(done)done()
+  if((!this.anim?.kind||this.anim.kind==='focus')&&!this.preview)this.project(this)
+ }
+ screen(v){
+  const p=this.vec.set(...v).project(this.camera)
+  return {x:(1+p.x)*this.w*.5,y:(1-p.y)*this.h*.5,vis:p.z<=1&&p.z>=-1}
+ }
+ pick(x,y){
+  this.ray.setFromCamera({x:x*2/this.w-1,y:1-y*2/this.h},this.camera)
+  if(this.state.mode==='seats'||this.state.mode==='eye'){
+   const hit=this.chairs.pick(this.ray,this.state.grid)
+   if(!hit)return
+   if(this.state.mode==='eye'){
+    const {l,s,row,focus}=this.state
+    if(hit.l===l&&hit.s===s&&hit.r===row&&hit.c===focus)return
+   }
+   // Los escalones, muros y rótulos no son puntos de acceso a
+   // una butaca oculta al otro lado de la grada.
+   return this.blocked(this.ray.ray,hit.distance-.025)?null:hit
+  }
+  if(this.state.mode!=='map'||this.state.exterior)return
+  // Intersección con el perfil inclinado de cada grada.
+  const ray=this.ray.ray
+  if(ray.direction.y>=-.025)return
+  let best=Infinity,answer=null
+  for(const l of [2,4,3,1,0]){
+   const level=levels[l],rows=level.rows
+   for(let i=rows;i>=1;i--){
+    const y=level.h+(i-1)*level.rise+.65
+    const t=(y-ray.origin.y)/ray.direction.y
+    const v=ray.at(t,this.vec)
+    const d=level.base+(i-.5)*level.depth
+    let a=wrap(Math.atan2(v.x,-v.z)*N/TAU),j=Math.round(a)
+    for(let k=j-3;k<=j+3;k++){
+     const [a1,b1]=point(k-.5,d),[a2,b2]=point(k+.5,d)
+     let delta=clamp(((v.x-a1)*(a2-a1)+(v.z-b1)*(b2-b1))/((a2-a1)**2+(b2-b1)**2),0,1)
+     const [ax,az]=point(k-.5+delta,d)
+     let m=(ax-v.x)**2+(az-v.z)**2
+     if(m<best && m<2.1){
+      best=m
+      const s=wrap(k)
+      answer={l,s,r:i,c:clamp(Math.ceil((1-delta)*layout[l][s].cols),1,layout[l][s].cols)}
+     }
+    }
+   }
+   if(best<.77)break
+  }
+  return answer
+ }
+}

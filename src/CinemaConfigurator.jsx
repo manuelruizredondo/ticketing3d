@@ -2,12 +2,13 @@ import React, {
   useEffect, useRef, useState, useCallback, useMemo,
 } from 'react';
 import * as THREE from 'three';
-import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js';
-import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {
+  buildSeatTemplate, contactMaterial, numberVipSeat, seatContacts, upholsteryMap,
+} from './cinemaSeats.js';
 import {
   easeInOutCubic, hash01, readStorage, writeStorage, useNarrow, disposeThree,
   Ic, icons, fmtEUR, Panel, PanelHeader, Section, Row, RowButton, Stats,
-  SliderRow, Switch, Stepper, NumberRow, Tile, Tabs, ToolBar, ProposalCard, Figure,
+  SliderRow, Segmented, Switch, Stepper, NumberRow, Tile, Tabs, ToolBar, ProposalCard, Figure,
   useToast, useKeys, useUiPref,
 } from './shared.jsx';
 
@@ -15,7 +16,6 @@ import {
 // Configurador 3D de sala de cine — Cinemes Full HD (Centre Splau)
 // Three.js r128 puro (sin OrbitControls, sin React Three Fiber).
 // Assets originales del proyecto (en /public):
-//   /Cine/butacavip/butacavip.dae (+ difuse/normal)  → butaca VIP
 //   /images/texturagris.jpg                           → sala
 //   /images/speaker_diff.JPG                          → altavoces K.C.S.
 //   /images/maxima.JPG, minima.jpg                    → discos "IMMERSIÓ"
@@ -39,6 +39,8 @@ const ROW_DEPTH_STD = 1.05;
 const ROW_DEPTH_VIP = 1.55;
 const AISLE_W = 1.1;
 const FLY_MS = 1100;
+const SEAT_VIEW_MS = 4000;
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STORAGE_KEY = 'ticketing3d.sala';
 // mitad de lo que tapa el panel lateral: la escena se desplaza esto a la izquierda
 const PANEL_OFFSET = 175;
@@ -64,6 +66,24 @@ const DEFAULT_PARAMS = {
   screenH: 8.0, // alto de pantalla en metros
 };
 const DEFAULT_PRICES = { std: 8.5, vip: 13.5 };
+const EDIT_MODES = [
+  { value: 'vip', label: 'VIP' },
+  { value: 'block', label: 'Bloquear' },
+  { value: 'clear', label: 'Normal' },
+];
+const isEditing = (mode) => EDIT_MODES.some((option) => option.value === mode);
+
+function describeSeats(seats) {
+  const rows = new Map();
+  for (const { row, col } of seats) {
+    if (!rows.has(row)) rows.set(row, []);
+    rows.get(row).push(col + 1);
+  }
+  return Array.from(rows, ([row, cols]) => {
+    const numbers = cols.sort((a, b) => a - b).join(', ');
+    return `Fila ${row + 1} · ${cols.length === 1 ? 'Butaca' : 'Butacas'} ${numbers}`;
+  }).join(' / ');
+}
 
 // base64 de texto UTF-8 (produce lo mismo que el antiguo btoa(unescape(…)),
 // así los enlaces ya compartidos siguen abriendo)
@@ -108,7 +128,7 @@ export default function CinemaConfigurator({ onExit }) {
   const seatStates = useRef(
     new Map(initialRef.current.states || [])
   ); // "fila-asiento" -> 'vip' | 'blocked'
-  const modeRef = useRef('vip');
+  const modeRef = useRef('select');
   const heatRef = useRef(false);
   const histRef = useRef({ stack: [], idx: -1 });
   const saveTimer = useRef(0);
@@ -121,23 +141,30 @@ export default function CinemaConfigurator({ onExit }) {
     ...DEFAULT_PRICES,
     ...(initialRef.current.prices || {}),
   }));
-  const [mode, setMode] = useState('vip'); // 'vip' | 'block' | 'clear' | 'pov'
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [povUI, setPovUI] = useState(false);
+  const [mode, setMode] = useState('select'); // selección o edición desde Sala
+  const isNarrow = useNarrow();
+  const compact = useNarrow('(max-width: 840px)');
+  const [panelVisible, setPanelOpen] = useState(!compact);
   const [heatOn, setHeatOn] = useState(false);
   const [plan, setPlan] = useState(null); // planta de la sala para la figura técnica
   const [muted, setMuted] = useState(true);
   const [counts, setCounts] = useState({
     total: 0, vip: 0, blocked: 0, sold: 0, soldVip: 0,
   });
-  const [vipDaeReady, setVipDaeReady] = useState(false);
   const [regenTick, setRegenTick] = useState(0);
   const [buyN, setBuyN] = useState(2);
-  const [proposal, setProposal] = useState(null); // {keys, total, label}
+  const [selectedSeats, setSelectedSeats] = useState([]);
+  const [preview, setPreview] = useState(null); // { index, playing } en orden de selección
+  const [arrivedSeat, setArrivedSeat] = useState(null);
+  const povSeat = preview && selectedSeats[preview.index];
+  const povUI = !!povSeat;
+  const panelOpen = panelVisible && !povUI;
+  const selectionCount = selectedSeats.length;
+  const lastSeat = povUI && preview.index === selectionCount - 1;
+  const playing = povUI && !lastSeat && preview.playing;
   const [tourUI, setTourUI] = useState(false);
   const [hist, setHist] = useState({ u: false, r: false });
   const [uiPref, setUiPref] = useUiPref('ticketing3d.ui.cine', { tab: 'venta' });
-  const isNarrow = useNarrow();
   const { toast, showToast } = useToast();
   const panelOpenRef = useRef(true);
   const narrowRef = useRef(false);
@@ -145,7 +172,35 @@ export default function CinemaConfigurator({ onExit }) {
   modeRef.current = mode;
   panelOpenRef.current = panelOpen;
   narrowRef.current = isNarrow;
-  const setTab = (tab) => setUiPref((u) => ({ ...u, tab }));
+  const setTab = (tab) => {
+    if (tab !== 'sala' && isEditing(mode)) setMode('select');
+    setUiPref((u) => ({ ...u, tab }));
+  };
+  const chooseMode = (next) => {
+    setMode(next);
+    if (next === 'select') setTab('venta');
+    const tool = EDIT_MODES.find((option) => option.value === next);
+    if (tool && (compact || !panelOpen)) showToast(`Editar butacas · ${tool.label}`);
+    if (compact) setPanelOpen(false);
+  };
+
+  const startPreview = () => {
+    const t = T.current;
+    if (!t || t.tourActive || !selectionCount) return;
+    setMode('select');
+    setTab('venta');
+    setPreview({ index: 0, playing: selectionCount > 1 && !reduceMotion() });
+  };
+  const pausePreview = () => {
+    setPreview((p) => p?.playing ? { ...p, playing: false } : p);
+  };
+  const stepPreview = (direction) => {
+    const index = (preview.index + direction + selectionCount) % selectionCount;
+    setPreview({ index, playing: false });
+  };
+  const togglePlayback = () => {
+    setPreview({ index: lastSeat ? 0 : preview.index, playing: !playing });
+  };
 
   // --------------------------------------------------------------------------
   // Serialización (export / compartir / autosave)
@@ -189,8 +244,7 @@ export default function CinemaConfigurator({ onExit }) {
     if (!t) return;
     seatStates.current = new Map(snap.states);
     t.soldSet = new Set(snap.sold);
-    t.proposal = new Set();
-    setProposal(null);
+    updateSelection([]);
     if (t.seatsGroup) for (const s of t.seatsGroup.children) applySeatState(s);
     recount();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -248,6 +302,8 @@ export default function CinemaConfigurator({ onExit }) {
     const spot = new THREE.SpotLight(0xffd9a0, 0.85, 60, 0.95, 0.6, 1.5);
     spot.position.set(0, 9.4, 9);
     spot.castShadow = true;
+    // Las butacas y el foco solo se mueven al regenerar la sala.
+    spot.shadow.autoUpdate = false;
     spot.shadow.mapSize.set(1024, 1024);
     spot.shadow.bias = -0.0005;
     spot.target.position.set(0, 0, 9);
@@ -316,9 +372,11 @@ export default function CinemaConfigurator({ onExit }) {
     const texGlow = new THREE.CanvasTexture(glowCv);
 
     // ---- materiales compartidos ---------------------------------------------
+    const weave = upholsteryMap();
+    const fabric = { map: weave, bumpMap: weave, bumpScale: 0.00028, vertexColors: true };
     const mats = {
-      std: new THREE.MeshStandardMaterial({ color: 0x4a4744, roughness: 0.92 }),
-      vipMark: new THREE.MeshStandardMaterial({ color: 0xd8232a, roughness: 0.75 }),
+      std: new THREE.MeshStandardMaterial({ ...fabric, color: 0x393638, roughness: 0.88 }),
+      vipMark: new THREE.MeshStandardMaterial({ ...fabric, color: 0x770608, roughness: 0.64 }),
       blocked: new THREE.MeshStandardMaterial({ color: 0x35323a, roughness: 0.95 }),
       sold: new THREE.MeshStandardMaterial({ color: 0x221d26, roughness: 0.95 }),
       proposal: new THREE.MeshStandardMaterial({
@@ -327,9 +385,8 @@ export default function CinemaConfigurator({ onExit }) {
         emissiveIntensity: 0.45,
         roughness: 0.8,
       }),
-      metal: new THREE.MeshStandardMaterial({ color: 0x8a8d94, metalness: 0.85, roughness: 0.35 }),
-      shell: new THREE.MeshStandardMaterial({ color: 0x17161a, roughness: 0.6 }),
-      tray: new THREE.MeshStandardMaterial({ color: 0x111013, roughness: 0.5 }),
+      shell: new THREE.MeshStandardMaterial({ color: 0x0d0d10, roughness: 0.49, metalness: 0.22, vertexColors: true }),
+      contact: contactMaterial(),
       floor: new THREE.MeshStandardMaterial({ map: texGrisFloor, color: 0x8f8f96, roughness: 0.98 }),
       wall: new THREE.MeshStandardMaterial({ map: texGrisWall, color: 0x77747e, roughness: 0.95 }),
       ceiling: new THREE.MeshStandardMaterial({ color: 0x0d0c10, roughness: 1 }),
@@ -405,8 +462,7 @@ export default function CinemaConfigurator({ onExit }) {
     const screenGroup = new THREE.Group();
     scene.add(screenGroup);
 
-    // ---- baliza de butaca seleccionada (flecha + aro que saltan de butaca en
-    // butaca mostrando cada posición de la propuesta de compra) ----------------
+    // ---- baliza de la última butaca marcada o visitada ------------------------
     const markerMat = new THREE.MeshStandardMaterial({
       color: 0x1f9d55,
       emissive: 0x34d399,
@@ -527,109 +583,12 @@ export default function CinemaConfigurator({ onExit }) {
       if (posAudio) posAudio.position.set(0, cy, SCREEN_Z + 0.5);
     };
 
-    // ---- plantillas de butaca (fusionadas en pocos meshes por butaca) --------
-    // bake: aplasta un grupo de primitivas en 1 mesh por material — de ~11
-    // draw calls por butaca a 3 (clave para salas de 700+ butacas)
-    const bakeTemplate = (group) => {
-      group.updateMatrixWorld(true);
-      const buckets = new Map();
-      group.traverse((m) => {
-        if (!m.isMesh) return;
-        const swap = m.name === 'swap';
-        const key = swap ? 'swap' : m.material.uuid;
-        if (!buckets.has(key)) buckets.set(key, { mat: m.material, swap, geos: [] });
-        const g = m.geometry.clone();
-        g.applyMatrix4(m.matrixWorld);
-        buckets.get(key).geos.push(g);
-      });
-      const out = new THREE.Group();
-      for (const b of buckets.values()) {
-        const merged = BufferGeometryUtils.mergeBufferGeometries(b.geos, false);
-        b.geos.forEach((g) => g.dispose());
-        const mesh = new THREE.Mesh(merged, b.mat);
-        if (b.swap) mesh.name = 'swap';
-        mesh.castShadow = true;
-        out.add(mesh);
-      }
-      return out;
-    };
-
-    function buildStandardTemplate() {
-      const g = new THREE.Group();
-      const cyl = new THREE.CylinderGeometry(1, 1, 1, 12);
-      const add = (parent, geo, mat, x, y, z, sx, sy, sz, swap = false) => {
-        const m = new THREE.Mesh(geo, mat);
-        m.position.set(x, y, z);
-        m.scale.set(sx, sy, sz);
-        if (swap) m.name = 'swap';
-        parent.add(m);
-        return m;
-      };
-      // placa cuadrada + pie central metálico (sin patas)
-      add(g, unitBox, mats.metal, 0, 0.012, 0.04, 0.42, 0.024, 0.42);
-      add(g, cyl, mats.metal, 0, 0.19, 0.04, 0.045, 0.34, 0.045);
-      // cojín grueso con frontal redondeado
-      add(g, unitBox, mats.std, 0, 0.43, 0.02, 0.5, 0.15, 0.46, true);
-      const front = add(g, cyl, mats.std, 0, 0.43, -0.215, 0.075, 0.5, 0.075, true);
-      front.rotation.z = Math.PI / 2;
-      // respaldo inclinado ~8° (grupo pivotado)
-      const tilt = new THREE.Group();
-      tilt.position.set(0, 0.36, 0.17);
-      tilt.rotation.x = (8 * Math.PI) / 180;
-      g.add(tilt);
-      add(tilt, unitBox, mats.std, 0, 0.3, 0.02, 0.5, 0.58, 0.11, true); // respaldo
-      const top = add(tilt, cyl, mats.std, 0, 0.59, 0.02, 0.055, 0.5, 0.055, true);
-      top.rotation.z = Math.PI / 2; // remate superior redondeado
-      add(tilt, unitBox, mats.std, 0, 0.09, -0.05, 0.44, 0.22, 0.06, true); // lumbar
-      add(tilt, unitBox, mats.shell, 0, 0.31, 0.09, 0.53, 0.66, 0.035); // carcasa
-      // reposabrazos flotantes sobre soporte fino
-      for (const s of [-1, 1]) {
-        add(g, cyl, mats.metal, s * 0.31, 0.4, 0.06, 0.018, 0.32, 0.018);
-        add(g, unitBox, mats.std, s * 0.31, 0.585, 0.02, 0.11, 0.055, 0.42, true);
-      }
-      return bakeTemplate(g);
-    }
-
-    function buildVipFallbackTemplate() {
-      const g = new THREE.Group();
-      const cyl = new THREE.CylinderGeometry(1, 1, 1, 12);
-      const add = (parent, geo, mat, x, y, z, sx, sy, sz, swap = false) => {
-        const m = new THREE.Mesh(geo, mat);
-        m.position.set(x, y, z);
-        m.scale.set(sx, sy, sz);
-        if (swap) m.name = 'swap';
-        parent.add(m);
-        return m;
-      };
-      add(g, unitBox, mats.metal, 0, 0.012, 0.06, 0.5, 0.024, 0.5);
-      add(g, cyl, mats.metal, 0, 0.16, 0.06, 0.05, 0.28, 0.05);
-      add(g, unitBox, mats.vipMark, 0, 0.38, 0, 0.62, 0.17, 0.52, true); // cojín
-      add(g, unitBox, mats.vipMark, 0, 0.3, -0.42, 0.56, 0.09, 0.34, true); // reposapiés
-      const tilt = new THREE.Group();
-      tilt.position.set(0, 0.32, 0.2);
-      tilt.rotation.x = (14 * Math.PI) / 180;
-      g.add(tilt);
-      add(tilt, unitBox, mats.vipMark, 0, 0.22, 0.02, 0.6, 0.42, 0.13, true);
-      add(tilt, unitBox, mats.vipMark, 0, 0.52, 0.04, 0.58, 0.22, 0.12, true);
-      add(tilt, unitBox, mats.vipMark, 0, 0.68, 0.02, 0.4, 0.12, 0.1, true); // almohada
-      add(tilt, unitBox, mats.shell, 0, 0.4, 0.11, 0.62, 0.72, 0.04);
-      for (const s of [-1, 1])
-        add(g, unitBox, mats.vipMark, s * 0.37, 0.5, 0, 0.13, 0.1, 0.46, true);
-      // brazo-bandeja negro con portavasos (derecha)
-      add(g, unitBox, mats.tray, 0.49, 0.52, -0.05, 0.16, 0.035, 0.3);
-      add(g, cyl, mats.tray, 0.49, 0.55, -0.14, 0.05, 0.05, 0.05);
-      return bakeTemplate(g);
-    }
-
     // ---- estado three --------------------------------------------------------
     T.current = {
       renderer, scene, camera, mats, unitBox, unitPlane, video, videoTex,
       projLight, spot, screenGroup, buildScreen, posAudio, listener,
-      stdTemplate: buildStandardTemplate(),
-      vipTemplate: null, // se asigna justo debajo (fallback) o al cargar el .dae
-      vipFallback: null,
-      vipModel: 'proc', // 'proc' | 'dae'
-      vipBaseMats: {}, // nombre de mesh -> material original del dae
+      stdTemplate: buildSeatTemplate(false, mats),
+      vipTemplate: buildSeatTemplate(true, mats),
       seatsGroup: null, standGroup: null, roomGroup: null, signsGroup: null,
       seatList: [], // [{key, autoVip, row, col, px, pz, score}]
       seatByKey: new Map(),
@@ -638,21 +597,19 @@ export default function CinemaConfigurator({ onExit }) {
       soldSet: new Set(initialRef.current.sold || []), // ventas manuales
       proposal: new Set(), // propuesta de compra activa
       disposables: [], // geometrías creadas por regeneración
-      labelCache: {}, // texto -> material con CanvasTexture (números de fila)
+      labelCache: {}, // texto -> material con CanvasTexture (filas y butacas)
       rowBands: [], // [{z0, z1, y}] para colisión de cámara con el graderío
       hallBounds: { halfW: 10, zBack: 20 },
       screenInfo: { W: 12, H: 8, cy: 5 },
       screenCenter: new THREE.Vector3(0, 5, SCREEN_Z),
       orbit: { theta: 0, phi: 0.16, radius: 30, target: new THREE.Vector3(0, 0, 3) },
       homeView: { theta: 0, phi: 0.16, radius: 30, target: new THREE.Vector3(0, 0, 3) },
-      pov: { active: false, eye: new THREE.Vector3(), yaw: 0, pitch: 0 },
+      pov: { seat: null, eye: new THREE.Vector3(), yaw: 0, pitch: 0 },
       flight: null,
       tourActive: false,
-      tourTimer: 0,
       marker: markerGrp,
-      markerKeys: [],
+      selectionKeys: [],
       markerIdx: 0,
-      markerNextAt: 0,
       lastLookTarget: new THREE.Vector3(0, 0, 3),
       raycaster: new THREE.Raycaster(),
       pointers: new Map(),
@@ -665,64 +622,7 @@ export default function CinemaConfigurator({ onExit }) {
       pinchDist: 0,
       raf: 0,
     };
-    T.current.vipFallback = buildVipFallbackTemplate();
-    T.current.vipTemplate = T.current.vipFallback;
     T.current.viewOff = 0;
-
-    // ---- carga del modelo VIP real (butacavip.dae) ---------------------------
-    const daeLoader = new ColladaLoader();
-    daeLoader.load(
-      '/Cine/butacavip/butacavip.dae',
-      (collada) => {
-        const t = T.current;
-        if (!t) return;
-        const root = collada.scene;
-        root.updateMatrixWorld(true);
-        const meshes = [];
-        root.traverse((o) => o.isMesh && meshes.push(o));
-        if (!meshes.length) return;
-        const tpl = new THREE.Group();
-        const normalTex = texLoader.load('/Cine/butacavip/images/normal.JPG');
-        meshes.forEach((m, i) => {
-          const src = Array.isArray(m.material) ? m.material[0] : m.material;
-          // material estándar propio: el Phong del Collada responde mal a la
-          // iluminación de la escena (especular plástico, tonos apagados)
-          const mat = new THREE.MeshStandardMaterial({
-            map: (src && src.map) || null,
-            normalMap: normalTex,
-            roughness: 0.72,
-            metalness: 0.05,
-          });
-          if (mat.map) mat.map.encoding = THREE.sRGBEncoding;
-          const mesh = new THREE.Mesh(m.geometry, mat);
-          mesh.applyMatrix4(m.matrixWorld);
-          mesh.name = 'swap_' + i;
-          mesh.castShadow = true;
-          t.vipBaseMats[mesh.name] = mat;
-          tpl.add(mesh);
-        });
-        // normalizar: apoyada en el suelo, centrada, ~1.05 m de alto, mirando -z.
-        // El giro de 180° (el .dae viene mirando a +z) va en un grupo intermedio
-        // para que el rotation.y por butaca (curvatura) no lo machaque.
-        const bb = new THREE.Box3().setFromObject(tpl);
-        const size = bb.getSize(new THREE.Vector3());
-        const s = 1.05 / size.y;
-        const wrap = new THREE.Group();
-        const spin = new THREE.Group();
-        spin.rotation.y = Math.PI;
-        spin.add(tpl);
-        wrap.add(spin);
-        tpl.scale.setScalar(s);
-        bb.setFromObject(tpl);
-        const c = bb.getCenter(new THREE.Vector3());
-        tpl.position.set(-c.x, -bb.min.y, -c.z);
-        t.vipTemplate = wrap;
-        t.vipModel = 'dae';
-        setVipDaeReady(true);
-      },
-      undefined,
-      () => {} // si falla, se mantiene el fallback procedural
-    );
 
     // ---- cámara: helpers ------------------------------------------------------
     const orbitPos = (o) =>
@@ -742,11 +642,11 @@ export default function CinemaConfigurator({ onExit }) {
       return 0;
     };
 
-    const flyTo = (toPos, toTgt, onDone, dur = FLY_MS) => {
+    const flyTo = (toPos, toTgt, onDone, dur = FLY_MS, lift = 0) => {
       const t = T.current;
       t.flight = {
         t0: performance.now(),
-        dur,
+        dur, lift,
         fromPos: camera.position.clone(),
         toPos: toPos.clone(),
         fromTgt: t.lastLookTarget.clone(),
@@ -775,37 +675,49 @@ export default function CinemaConfigurator({ onExit }) {
       el2.style.top = `${y + 14}px`;
     };
 
-    const enterPovAt = (seatGroup) => {
+    // La órbita se conserva durante toda la visita. Cada cambio puede
+    // interrumpir el vuelo anterior, incluso al volver al plano con Esc.
+    T.current.setPov = (seat) => {
       const t = T.current;
-      const p = seatGroup.getWorldPosition(new THREE.Vector3());
-      const eye = new THREE.Vector3(p.x, p.y + 1.15, p.z);
-      setPanelOpen(false);
+      const switching = !!t.pov.seat;
+      if (!switching && !seat) return;
       hideTip();
+      const reduced = reduceMotion();
+      t.pov.seat = seat;
+      setArrivedSeat(null);
+      if (!seat) {
+        const pos = orbitPos(t.orbit);
+        pos.y = Math.max(pos.y, standTopAt(pos.x, pos.z) + 0.9);
+        flyTo(pos, t.orbit.target, null, reduced ? 1 : FLY_MS);
+        return;
+      }
+
+      t.markerIdx = t.selectionKeys.indexOf(seat.key);
+      const eye = t.seatByKey.get(seat.key).getWorldPosition(new THREE.Vector3());
+      eye.y += 1.15;
+      const distance = camera.position.distanceTo(eye);
+      const duration = switching ? Math.min(1150, 480 + distance * 65) : FLY_MS;
+      // Al cruzar filas, pasar ligeramente por encima de los respaldos.
+      const lift = switching ? Math.min(0.7, Math.abs(camera.position.z - eye.z) * 0.16) : 0;
       flyTo(eye, t.screenCenter, () => {
-        t.pov.active = true;
         t.pov.eye.copy(eye);
         const d = t.screenCenter.clone().sub(eye).normalize();
         t.pov.yaw = Math.atan2(d.x, d.z);
         t.pov.pitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
-        setPovUI(true);
-      });
+        setArrivedSeat(seat);
+      }, reduced ? 1 : duration, lift);
     };
-    T.current.enterPovAt = enterPovAt;
 
-    // volver a la vista cenital que encuadra toda la sala (desde POV o desde
-    // cualquier posición orbital)
+    // volver a la vista cenital que encuadra toda la sala
     T.current.goHome = () => {
       const t = T.current;
-      if (t.flight) return;
+      if (t.flight || t.pov.seat) return;
       const home = t.homeView;
       t.orbit.theta = home.theta;
       t.orbit.phi = home.phi;
       t.orbit.radius = home.radius;
       t.orbit.target.copy(home.target);
-      setPovUI(false);
-      flyTo(orbitPos(t.orbit), t.orbit.target, () => {
-        t.pov.active = false;
-      });
+      flyTo(orbitPos(t.orbit), t.orbit.target);
     };
 
     // ---- recorrido cinemático por la sala --------------------------------------
@@ -815,10 +727,8 @@ export default function CinemaConfigurator({ onExit }) {
     // vuelve a la vista general. Sin cortes ni saltos de objetivo.
     T.current.startTour = () => {
       const t = T.current;
-      if (t.flight || t.tourActive) return;
+      if (t.flight || t.tourActive || t.pov.seat) return;
       t.tourActive = true;
-      t.pov.active = false;
-      setPovUI(false);
       setTourUI(true);
       setPanelOpen(false);
       const hb = t.hallBounds;
@@ -873,9 +783,12 @@ export default function CinemaConfigurator({ onExit }) {
         -((clientY - rect.top) / rect.height) * 2 + 1
       );
       t.raycaster.setFromCamera(ndc, camera);
-      const targets = [t.seatsGroup, t.signsGroup].filter(Boolean);
-      if (!targets.length) return null;
-      const hits = t.raycaster.intersectObjects(targets, true);
+      // Raycaster r128 recorre también los niveles ocultos del LOD.
+      const targets = [];
+      for (const group of [t.seatsGroup, t.signsGroup]) {
+        group?.traverseVisible((o) => { if (o.isMesh) targets.push(o); });
+      }
+      const hits = t.raycaster.intersectObjects(targets, false);
       for (const hh of hits) {
         let o = hh.object;
         if (o.userData.rowSign !== undefined) return { sign: o.userData.rowSign };
@@ -885,32 +798,52 @@ export default function CinemaConfigurator({ onExit }) {
       return null;
     };
 
-    const applyModeTo = (seat) => {
+    const editSeat = (seat) => {
       const m = modeRef.current;
       const key = seat.userData.key;
       if (m === 'vip') seatStates.current.set(key, 'vip');
-      else if (m === 'block') seatStates.current.set(key, 'blocked');
-      else if (m === 'clear') {
+      else if (m === 'block') {
+        seatStates.current.set(key, 'blocked');
+        if (T.current.proposal.has(key)) {
+          updateSelection([...T.current.proposal].filter((k) => k !== key));
+        }
+      } else if (m === 'clear') {
         seatStates.current.delete(key);
         T.current.soldSet.delete(key); // Normal también libera la venta manual
       }
       applySeatState(seat);
       recount();
     };
-    T.current.applyModeTo = applyModeTo;
+
+    // Tanto la sala como el minimapa respetan la misma acción al pulsar.
+    T.current.clickSeat = (seat) => {
+      const t = T.current;
+      if (t.tourActive) return;
+      hideTip();
+      if (t.pov.seat) {
+        const index = t.selectionKeys.indexOf(seat.userData.key);
+        if (index >= 0) setPreview({ index, playing: false });
+        return;
+      }
+      if (t.flight) return;
+      if (modeRef.current === 'select') toggleSeat(seat.userData);
+      else {
+        pushHistory();
+        editSeat(seat);
+      }
+    };
 
     const applyModeToRow = (row) => {
       const t = T.current;
       for (const seat of t.seatsGroup.children) {
         if (seat.userData.row !== row) continue;
-        applyModeTo(seat);
+        editSeat(seat);
       }
       recount();
     };
 
     // ---- interacción: puntero / táctil / rueda --------------------------------
     const el = renderer.domElement;
-    const MARK_MODES = ['vip', 'block', 'clear'];
 
     const onPointerDown = (e) => {
       const t = T.current;
@@ -931,22 +864,22 @@ export default function CinemaConfigurator({ onExit }) {
         const [a, b] = [...t.pointers.values()];
         t.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
       }
-      t.downInfo = { x: e.clientX, y: e.clientY, dragged: false };
+      t.downInfo = { x: e.clientX, y: e.clientY, dragged: t.pointers.size > 1 };
       el.setPointerCapture && el.setPointerCapture(e.pointerId);
 
       // modo pintar: si el gesto EMPIEZA sobre una butaca en un modo de marcado,
       // el arrastre marca butacas en vez de orbitar
       if (
-        !t.flight && !t.pov.active &&
+        !t.flight && !t.pov.seat &&
         t.pointers.size === 1 &&
-        MARK_MODES.includes(modeRef.current)
+        isEditing(modeRef.current)
       ) {
         const res = pickAt(e.clientX, e.clientY);
         if (res && res.seat) {
           pushHistory();
           t.painting = true;
           t.lastPaintKey = res.seat.userData.key;
-          applyModeTo(res.seat);
+          editSeat(res.seat);
         }
       }
     };
@@ -956,7 +889,7 @@ export default function CinemaConfigurator({ onExit }) {
       if (!t.pointers.has(e.pointerId)) {
         // puntero sin botón pulsado → hover con tooltip
         const now = performance.now();
-        if (t.pov.active || t.flight || now - t.lastHoverTime < 90) return;
+        if (t.pov.seat || t.flight || now - t.lastHoverTime < 90) return;
         t.lastHoverTime = now;
         const res = pickAt(e.clientX, e.clientY);
         if (res && res.seat) {
@@ -966,9 +899,10 @@ export default function CinemaConfigurator({ onExit }) {
           if (st === 'blocked') extra = ' · Bloqueada';
           else if (t.soldSet.has(u.key) || t.occupiedSet.has(u.key))
             extra = ' · Vendida';
+          else if (t.proposal.has(u.key)) extra = ' · Seleccionada';
           else if (st === 'vip' || u.autoVip) extra = ' · VIP';
           showTip(e.clientX, e.clientY, `Fila ${u.row + 1} · Butaca ${u.col + 1}${extra}`);
-        } else if (res && res.sign !== undefined) {
+        } else if (res && res.sign !== undefined && isEditing(modeRef.current)) {
           showTip(e.clientX, e.clientY, `Fila ${res.sign + 1} — toca para marcar toda la fila`);
         } else {
           hideTip();
@@ -984,7 +918,10 @@ export default function CinemaConfigurator({ onExit }) {
       if (t.downInfo) {
         const totalDx = e.clientX - t.downInfo.x;
         const totalDy = e.clientY - t.downInfo.y;
-        if (Math.hypot(totalDx, totalDy) > 6) t.downInfo.dragged = true;
+        if (!t.downInfo.dragged && Math.hypot(totalDx, totalDy) > 6) {
+          t.downInfo.dragged = true;
+          if (t.pov.seat) pausePreview();
+        }
       }
       if (t.flight) return;
 
@@ -995,7 +932,7 @@ export default function CinemaConfigurator({ onExit }) {
         const res = pickAt(e.clientX, e.clientY);
         if (res && res.seat && res.seat.userData.key !== t.lastPaintKey) {
           t.lastPaintKey = res.seat.userData.key;
-          applyModeTo(res.seat);
+          editSeat(res.seat);
         }
         return;
       }
@@ -1004,7 +941,7 @@ export default function CinemaConfigurator({ onExit }) {
         // pellizco = zoom (solo vista orbital)
         const [a, b] = [...t.pointers.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (t.pinchDist > 0 && !t.pov.active) {
+        if (t.pinchDist > 0 && !t.pov.seat) {
           t.orbit.radius = THREE.MathUtils.clamp(
             t.orbit.radius * (t.pinchDist / d), 6, 55
           );
@@ -1014,7 +951,7 @@ export default function CinemaConfigurator({ onExit }) {
       }
       if (!t.downInfo || !t.downInfo.dragged) return;
 
-      if (t.pov.active) {
+      if (t.pov.seat) {
         t.pov.yaw -= dx * 0.0032;
         t.pov.pitch = THREE.MathUtils.clamp(t.pov.pitch - dy * 0.0032, -1.2, 1.2);
       } else {
@@ -1034,30 +971,24 @@ export default function CinemaConfigurator({ onExit }) {
         t.lastPaintKey = null;
       }
       if (wasPainting) return; // el pintado ya aplicó los cambios
-      if (!info || info.dragged || t.flight || t.pointers.size > 0) return;
+      if (e.type === 'pointercancel' || !info || info.dragged || t.flight || t.pointers.size > 0) return;
 
       // click limpio → raycast a butacas y rótulos de fila
       const res = pickAt(e.clientX, e.clientY);
       if (!res) return;
       if (res.sign !== undefined) {
-        if (MARK_MODES.includes(modeRef.current)) {
+        if (isEditing(modeRef.current)) {
           pushHistory();
           applyModeToRow(res.sign);
         }
         return;
       }
-      const seat = res.seat;
-      const m = modeRef.current;
-      if (m === 'pov' || t.pov.active) {
-        enterPovAt(seat);
-        return;
-      }
-      applyModeTo(seat);
+      t.clickSeat(res.seat);
     };
 
     const onWheel = (e) => {
       const t = T.current;
-      if (t.pov.active || t.flight) return;
+      if (t.pov.seat || t.flight) return;
       e.preventDefault();
       t.orbit.radius = THREE.MathUtils.clamp(
         t.orbit.radius * (1 + e.deltaY * 0.001), 6, 55
@@ -1132,6 +1063,7 @@ export default function CinemaConfigurator({ onExit }) {
         const k = Math.min(1, (now - t.flight.t0) / (t.flight.dur || FLY_MS));
         const e = easeInOutCubic(k);
         camera.position.lerpVectors(t.flight.fromPos, t.flight.toPos, e);
+        camera.position.y += t.flight.lift * Math.sin(Math.PI * e);
         t.lastLookTarget.lerpVectors(t.flight.fromTgt, t.flight.toTgt, e);
         camera.lookAt(t.lastLookTarget);
         if (k >= 1) {
@@ -1139,7 +1071,7 @@ export default function CinemaConfigurator({ onExit }) {
           t.flight = null;
           done && done();
         }
-      } else if (t.pov.active) {
+      } else if (t.pov.seat) {
         // balanceo de cabeza muy sutil
         camera.position.set(
           t.pov.eye.x,
@@ -1147,7 +1079,7 @@ export default function CinemaConfigurator({ onExit }) {
           t.pov.eye.z
         );
         const d = dirFromYawPitch(t.pov.yaw, t.pov.pitch);
-        t.lastLookTarget.copy(camera.position).add(d);
+        t.lastLookTarget.copy(camera.position).addScaledVector(d, camera.position.distanceTo(t.screenCenter));
         camera.lookAt(t.lastLookTarget);
       } else {
         const pos = orbitPos(t.orbit);
@@ -1159,16 +1091,11 @@ export default function CinemaConfigurator({ onExit }) {
         camera.lookAt(t.orbit.target);
       }
 
-      // baliza de butacas seleccionadas: salta de una a otra cada 1,6 s,
-      // flota sobre la butaca activa y proyecta su etiqueta "Fila · Butaca"
-      const mk = t.markerKeys;
+      // En el plano la baliza se queda sobre la última butaca elegida o vista.
+      const mk = t.selectionKeys;
       const lbl = markerLabelRef.current;
-      if (mk.length && t.seatByKey.size) {
-        if (now >= t.markerNextAt) {
-          t.markerIdx = (t.markerIdx + 1) % mk.length;
-          t.markerNextAt = now + 1600;
-        }
-        const seat = t.seatByKey.get(mk[t.markerIdx % mk.length]);
+      if (mk.length && t.seatByKey.size && !t.pov.seat && !t.flight && !t.tourActive) {
+        const seat = t.seatByKey.get(mk[t.markerIdx]);
         if (seat) {
           seat.getWorldPosition(markerPos);
           const bob = Math.sin(now * 0.005) * 0.07;
@@ -1184,11 +1111,11 @@ export default function CinemaConfigurator({ onExit }) {
             markerPos.project(camera);
             if (markerPos.z < 1) {
               const u = seat.userData;
-              lbl.textContent = `Fila ${u.row + 1} · Butaca ${u.col + 1}  (${
-                (t.markerIdx % mk.length) + 1
-              }/${mk.length})`;
+              const count = mk.length > 1 ? ` (${t.markerIdx + 1}/${mk.length})` : '';
+              lbl.textContent = `Fila ${u.row + 1} · Butaca ${u.col + 1}${count}`;
               lbl.style.display = 'block';
-              lbl.style.left = `${(markerPos.x * 0.5 + 0.5) * mount.clientWidth}px`;
+              const x = (markerPos.x * 0.5 + 0.5) * mount.clientWidth;
+              lbl.style.left = `clamp(90px, ${x}px, 100% - 90px)`;
               lbl.style.top = `${(-markerPos.y * 0.5 + 0.5) * mount.clientHeight}px`;
             } else {
               lbl.style.display = 'none';
@@ -1209,7 +1136,6 @@ export default function CinemaConfigurator({ onExit }) {
     return () => {
       const t = T.current;
       cancelAnimationFrame(t.raf);
-      window.clearTimeout(t.tourTimer);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointerdown', gesturePlay);
       el.removeEventListener('pointerdown', onPointerDown);
@@ -1224,7 +1150,7 @@ export default function CinemaConfigurator({ onExit }) {
         try { posAudio.disconnect(); } catch (err) { /* ya desconectado */ }
       }
       disposeThree(scene, renderer, [
-        t.mats, t.stdTemplate, t.vipTemplate, t.vipFallback, t.labelCache,
+        t.mats, t.stdTemplate, t.vipTemplate, t.labelCache,
         videoTex, texLogoScreen, t.disposables,
       ]);
       mount.removeChild(renderer.domElement);
@@ -1235,30 +1161,21 @@ export default function CinemaConfigurator({ onExit }) {
 
   // --------------------------------------------------------------------------
   // Estado visual de una butaca (solo material, nunca la geometría)
-  // Prioridad: mapa de visión > bloqueada > propuesta > vendida > VIP > base
+  // La selección debe distinguirse también sobre el mapa de visión.
   // --------------------------------------------------------------------------
   const applySeatState = useCallback((seatGroup) => {
     const t = T.current;
     if (!t) return;
     const key = seatGroup.userData.key;
     const state = seatStates.current.get(key) || null;
-    const isDae = seatGroup.userData.model === 'dae';
-    const isVipProc = seatGroup.userData.model === 'vipproc';
     let override = null;
-    if (heatRef.current) override = t.mats.heat[seatGroup.userData.heat || 0];
+    if (t.proposal.has(key)) override = t.mats.proposal;
+    else if (heatRef.current) override = t.mats.heat[seatGroup.userData.heat || 0];
     else if (state === 'blocked') override = t.mats.blocked;
-    else if (t.proposal.has(key)) override = t.mats.proposal;
     else if (t.soldSet.has(key) || t.occupiedSet.has(key)) override = t.mats.sold;
-    else if (state === 'vip' && !isDae) override = t.mats.vipMark;
+    else if (state === 'vip' || seatGroup.userData.autoVip) override = t.mats.vipMark;
     seatGroup.traverse((m) => {
-      if (!m.isMesh || !m.name.startsWith('swap')) return;
-      if (override) m.material = override;
-      else
-        m.material = isDae
-          ? t.vipBaseMats[m.name]
-          : isVipProc
-            ? t.mats.vipMark
-            : t.mats.std;
+      if (m.name === 'swap') m.material = override || t.mats.std;
     });
   }, []);
 
@@ -1301,12 +1218,12 @@ export default function CinemaConfigurator({ onExit }) {
     for (const s of seats) {
       const st = seatStates.current.get(s.key);
       let c = STATE_COLORS.free;
-      if (heatRef.current) {
+      if (t.proposal.has(s.key)) c = STATE_COLORS.proposal;
+      else if (heatRef.current) {
         const seat = t.seatByKey.get(s.key);
         const h = seat ? seat.userData.heat : 0;
         c = h === 0 ? '#2f9e44' : h === 1 ? '#e8a013' : '#d9480f';
       } else if (st === 'blocked') c = STATE_COLORS.blocked;
-      else if (t.proposal.has(s.key)) c = STATE_COLORS.proposal;
       else if (t.soldSet.has(s.key) || t.occupiedSet.has(s.key)) c = STATE_COLORS.sold;
       else if (st === 'vip' || s.autoVip) c = STATE_COLORS.vip;
       ctx.fillStyle = c;
@@ -1314,13 +1231,38 @@ export default function CinemaConfigurator({ onExit }) {
       const y = off + (s.pz - minZ) * scale;
       ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
     }
+    // Marcar la posición actual por encima de las demás butacas elegidas.
+    const active = t.pov.seat && t.seatByKey.get(t.pov.seat.key);
+    if (active) {
+      const { x, z } = active.position;
+      ctx.beginPath();
+      ctx.arc(pad + (x - minX) * scale, off + (z - minZ) * scale, dot * 0.65 + 1, 0, Math.PI * 2);
+      ctx.fillStyle = STATE_COLORS.proposal;
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
     t.miniMap = { minX, minZ, scale, pad, off };
   }, []);
 
-  // el minimapa cambia de ancho entre móvil y escritorio
+  useEffect(() => {
+    T.current.setPov(povSeat);
+  }, [povSeat]);
+
+  // El tiempo de observación empieza al llegar, sin descontar el vuelo.
+  useEffect(() => {
+    if (!playing || arrivedSeat !== povSeat) return;
+    const timer = window.setTimeout(() => {
+      setPreview((p) => p?.playing ? { index: p.index + 1, playing: true } : p);
+    }, SEAT_VIEW_MS);
+    return () => window.clearTimeout(timer);
+  }, [playing, arrivedSeat, povSeat]);
+
+  // El minimapa indica la posición desde la que se está viendo la pantalla.
   useEffect(() => {
     drawMinimap();
-  }, [isNarrow, drawMinimap]);
+  }, [isNarrow, povSeat, drawMinimap]);
 
   const onMinimapClick = useCallback(
     (e) => {
@@ -1342,14 +1284,9 @@ export default function CinemaConfigurator({ onExit }) {
       if (!best || bestD > 9) return;
       const seat = t.seatByKey.get(best.key);
       if (!seat) return;
-      if (modeRef.current === 'pov' || t.pov.active) {
-        t.enterPovAt(seat);
-      } else {
-        pushHistory();
-        t.applyModeTo(seat);
-      }
+      t.clickSeat(seat);
     },
-    [pushHistory]
+    []
   );
 
   const recount = useCallback(() => {
@@ -1379,9 +1316,23 @@ export default function CinemaConfigurator({ onExit }) {
     drawMinimap();
   }, [heatOn, applySeatState, drawMinimap]);
 
-  // atajos: ⌘Z/⇧⌘Z, Esc, 1-3 modos, V vista, H vista general, M panel
+  // Durante la visita, solo se puede navegar por las butacas elegidas.
   useKeys((e) => {
     const k = e.key.toLowerCase();
+    if (povUI) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (k === 'escape' || k === 'h' || k === 's') setPreview(null);
+      else if (selectionCount > 1) {
+        if (k === 'arrowleft' || k === 'arrowright') {
+          e.preventDefault();
+          stepPreview(k === 'arrowleft' ? -1 : 1);
+        } else if (k === 'v' || (k === ' ' && e.target.tagName !== 'BUTTON')) {
+          e.preventDefault();
+          togglePlayback();
+        }
+      }
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && k === 'z') {
       e.preventDefault();
       if (e.shiftKey) redo();
@@ -1391,15 +1342,14 @@ export default function CinemaConfigurator({ onExit }) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = T.current;
     if (k === 'escape') {
-      if (povUI && t) t.goHome();
-      else if (panelOpen) setPanelOpen(false);
+      if (panelOpen) setPanelOpen(false);
       return;
     }
-    if (povUI) return;
-    if (k === '1') setMode('vip');
-    else if (k === '2') setMode('block');
-    else if (k === '3') setMode('clear');
-    else if (k === 'v') setMode((m) => (m === 'pov' ? 'vip' : 'pov'));
+    if (['1', '2', '3'].includes(k)) {
+      setTab('sala');
+      chooseMode(EDIT_MODES[Number(k) - 1].value);
+    } else if (k === 'v' && !e.repeat) startPreview();
+    else if (k === 's') chooseMode('select');
     else if (k === 'h' && t) t.goHome();
     else if (k === 'm') setPanelOpen((o) => !o);
   });
@@ -1426,6 +1376,7 @@ export default function CinemaConfigurator({ onExit }) {
       occupancy, screenWPct, screenH,
     } = params;
 
+    const firstLayout = !t.seatsGroup;
     for (const k of ['seatsGroup', 'standGroup', 'roomGroup', 'signsGroup']) {
       if (t[k]) {
         scene.remove(t[k]);
@@ -1435,8 +1386,9 @@ export default function CinemaConfigurator({ onExit }) {
     t.disposables.forEach((d) => d.dispose());
     t.disposables = [];
     t.proposal = new Set();
-    t.markerKeys = [];
-    setProposal(null);
+    t.selectionKeys = [];
+    setPreview(null);
+    setSelectedSeats([]);
 
     const seatsGroup = new THREE.Group();
     const standGroup = new THREE.Group();
@@ -1591,6 +1543,7 @@ export default function CinemaConfigurator({ onExit }) {
         }
 
         const seat = template.clone();
+        if (isVipRow) numberVipSeat(seat, i + 1, t.labelCache);
         seat.position.set(px, y, pz);
         seat.rotation.y = rotY;
         const key = `${r}-${i}`;
@@ -1615,7 +1568,6 @@ export default function CinemaConfigurator({ onExit }) {
           autoVip: isVipRow,
           heat,
           score,
-          model: isVipRow ? (t.vipModel === 'dae' ? 'dae' : 'vipproc') : 'std',
         };
         seatsGroup.add(seat);
         t.seatList.push({ key, autoVip: isVipRow, row: r, col: i, px, pz, score });
@@ -1627,6 +1579,9 @@ export default function CinemaConfigurator({ onExit }) {
 
     seatsGroup.updateMatrixWorld(true);
     seatsGroup.traverse((o) => (o.matrixAutoUpdate = false));
+    const shadows = seatContacts(seatsGroup.children, unitPlane, mats.contact);
+    standGroup.add(shadows);
+    t.disposables.push(shadows);
 
     // ---- sala (suelo, paredes, techo, discos, altavoces, cabina, puertas) -----
     const zBack = lastZBack + 2.6;
@@ -1771,18 +1726,30 @@ export default function CinemaConfigurator({ onExit }) {
     const midZ = (Z_START + lastZBack) / 2;
     t.spot.position.set(0, 9.4, midZ + 1.5);
     t.spot.target.position.set(0, 0, midZ);
+    t.spot.shadow.needsUpdate = true;
 
     // vista "home": cenital, encuadrando todo el cine según su tamaño actual
     t.homeView.theta = 0;
     t.homeView.phi = 0.16;
     t.homeView.radius = Math.min(55, Math.max(26, hallD * 1.08));
     t.homeView.target.set(0, 0, zMid);
+    // En vertical, encuadrar las filas completas entre los controles táctiles.
+    if (narrowRef.current) {
+      const height = Math.max((maxRowWidth + 1) / t.camera.aspect, (lastZBack - Z_START + 2) / 0.76);
+      const distance = height / (2 * Math.tan(THREE.MathUtils.degToRad(t.camera.fov / 2)));
+      t.homeView.radius = Math.min(55, distance + slope * (rows - 1) + 1.5);
+      t.homeView.target.z = midZ;
+      if (firstLayout) {
+        t.orbit.radius = t.homeView.radius;
+        t.orbit.target.copy(t.homeView.target);
+      }
+    }
 
     recount();
-  }, [params, vipDaeReady, regenTick, applySeatState, recount]);
+  }, [params, regenTick, applySeatState, recount]);
 
   // --------------------------------------------------------------------------
-  // Compra de entradas: sugerir los mejores N asientos contiguos
+  // Compra de entradas: selección manual y sugerencias de butacas contiguas
   // --------------------------------------------------------------------------
   const priceOf = useCallback(
     (s) =>
@@ -1792,31 +1759,51 @@ export default function CinemaConfigurator({ onExit }) {
     [prices]
   );
 
-  const clearProposal = useCallback(() => {
+  const selectionTotal = selectedSeats.reduce((total, s) => total + priceOf(s), 0);
+  const selectionDetail = `${selectionCount} ${selectionCount === 1 ? 'entrada' : 'entradas'}`;
+
+  const unavailableReason = useCallback((key) => {
+    const t = T.current;
+    if (seatStates.current.get(key) === 'blocked') return 'Esta butaca está bloqueada';
+    if (t.soldSet.has(key) || t.occupiedSet.has(key)) return 'Esta butaca ya está vendida';
+    return null;
+  }, []);
+
+  // Una misma selección para la escena, el minimapa y la tarjeta de venta.
+  const updateSelection = useCallback((keys) => {
     const t = T.current;
     if (!t) return;
-    const old = [...t.proposal];
-    t.proposal = new Set();
-    t.markerKeys = [];
-    for (const k of old) {
-      const seat = t.seatByKey.get(k);
+    const previous = t.proposal;
+    t.proposal = new Set(keys);
+    t.selectionKeys = keys;
+    setPreview(null);
+    t.markerIdx = keys.length - 1;
+    for (const key of new Set([...previous, ...keys])) {
+      const seat = t.seatByKey.get(key);
       if (seat) applySeatState(seat);
     }
-    setProposal(null);
+    setSelectedSeats(keys.map((key) => t.seatByKey.get(key).userData));
     drawMinimap();
   }, [applySeatState, drawMinimap]);
+
+  const toggleSeat = useCallback(({ key }) => {
+    const t = T.current;
+    if (!t || t.flight || !t.seatByKey.has(key)) return;
+    const reason = unavailableReason(key);
+    if (reason) {
+      showToast(reason);
+      return;
+    }
+    const keys = new Set(t.proposal);
+    if (keys.has(key)) keys.delete(key);
+    else keys.add(key);
+    updateSelection([...keys]);
+  }, [unavailableReason, updateSelection, showToast]);
 
   const proposeSeats = useCallback(() => {
     const t = T.current;
     if (!t) return;
-    clearProposal();
     const N = Math.max(1, Math.min(8, buyN));
-    const sellable = (s) => {
-      const st = seatStates.current.get(s.key);
-      return (
-        st !== 'blocked' && !t.soldSet.has(s.key) && !t.occupiedSet.has(s.key)
-      );
-    };
     // por fila: ventanas de N asientos consecutivos sin cruzar el pasillo
     const byRow = new Map();
     for (const s of t.seatList) {
@@ -1834,51 +1821,29 @@ export default function CinemaConfigurator({ onExit }) {
         let sum = 0;
         for (let k = 0; k < N; k++) {
           const s = arr[c0 + k];
-          if (!s || !sellable(s)) { ok = false; break; }
+          if (!s || unavailableReason(s.key)) { ok = false; break; }
           sum += s.score;
         }
         if (!ok) continue;
-        if (!best || sum < best.sum) best = { row, c0, sum, seats: arr.slice(c0, c0 + N) };
+        if (!best || sum < best.sum) best = { sum, seats: arr.slice(c0, c0 + N) };
       }
     }
     if (!best) {
-      setProposal({ keys: [], total: 0, label: 'No hay sitio contiguo para ese grupo' });
+      showToast('No hay suficientes butacas juntas');
       return;
     }
-    const keys = best.seats.map((s) => s.key);
-    t.proposal = new Set(keys);
-    // baliza cíclica: irá mostrando la posición de cada butaca propuesta
-    t.markerKeys = keys;
-    t.markerIdx = -1;
-    t.markerNextAt = 0;
-    for (const k of keys) {
-      const seat = t.seatByKey.get(k);
-      if (seat) applySeatState(seat);
-    }
-    const total = best.seats.reduce((acc, s) => acc + priceOf(s), 0);
-    setProposal({
-      keys,
-      total,
-      label: `Fila ${best.row + 1} · butacas ${best.c0 + 1}–${best.c0 + keys.length}`,
-    });
-    drawMinimap();
-  }, [buyN, params.aisle, priceOf, applySeatState, clearProposal, drawMinimap]);
+    updateSelection(best.seats.map((s) => s.key));
+  }, [buyN, params.aisle, unavailableReason, updateSelection, showToast]);
 
-  const confirmProposal = useCallback(() => {
+  const confirmProposal = () => {
     const t = T.current;
-    if (!t || !proposal || !proposal.keys.length) return;
+    if (!t || !t.proposal.size) return;
     pushHistory();
-    for (const k of proposal.keys) t.soldSet.add(k);
-    t.proposal = new Set();
-    t.markerKeys = [];
-    for (const k of proposal.keys) {
-      const seat = t.seatByKey.get(k);
-      if (seat) applySeatState(seat);
-    }
-    showToast(`Venta confirmada · ${fmtEUR(proposal.total)}`);
-    setProposal(null);
+    for (const key of t.proposal) t.soldSet.add(key);
+    updateSelection([]);
+    showToast(`Venta confirmada · ${fmtEUR(selectionTotal)}`);
     recount();
-  }, [proposal, pushHistory, applySeatState, recount, showToast]);
+  };
 
   // --------------------------------------------------------------------------
   // Acciones de UI
@@ -1985,7 +1950,7 @@ export default function CinemaConfigurator({ onExit }) {
   }, [counts, priceOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div style={{ position: 'fixed', inset: 0, userSelect: 'none' }}>
+    <div className="t3d-cinema" style={{ position: 'fixed', inset: 0, userSelect: 'none' }}>
       <div ref={mountRef} style={{ position: 'absolute', inset: 0 }} />
 
       {/* tooltip de butaca */}
@@ -1999,18 +1964,10 @@ export default function CinemaConfigurator({ onExit }) {
         <div style={ui.povHintWrap(miniBox())}>
           <div style={ui.povHint}>
             {povUI
-              ? 'Vista desde la butaca — arrastra para mirar · toca otra butaca para saltar a ella'
+              ? 'Arrastra para mirar a tu alrededor'
               : 'Recorrido por la sala — toca en cualquier sitio para salir'}
           </div>
         </div>
-      )}
-
-      {/* volver de POV */}
-      {povUI && (
-        <button style={ui.backBtn} onClick={() => T.current && T.current.goHome()}>
-          <Ic style={{ marginRight: 7 }}>{icons.back}</Ic>
-          Volver a la vista general
-        </button>
       )}
 
       {/* salir al menú principal (arriba izquierda) */}
@@ -2040,7 +1997,7 @@ export default function CinemaConfigurator({ onExit }) {
       )}
 
       {/* minimapa 2D: en móvil se pliega en un botón para no tapar la escena */}
-      {isNarrow && !panelOpen && (
+      {compact && !panelOpen && (
         <button
           ref={miniBtnRef}
           className="t3d-fab"
@@ -2057,11 +2014,11 @@ export default function CinemaConfigurator({ onExit }) {
         ref={minimapRef}
         onClick={onMinimapClick}
         role="img"
-        aria-label="Plano de asientos: toca un asiento para marcarlo"
+        aria-label="Plano de asientos"
         style={{
           ...ui.minimap,
-          ...(isNarrow ? { left: 16, bottom: 68 } : null),
-          display: isNarrow && (panelOpen || !miniOpen) ? 'none' : 'block',
+          ...(compact ? { left: 16, bottom: 68 } : null),
+          display: compact && (panelOpen || !miniOpen) ? 'none' : 'block',
         }}
       />
 
@@ -2079,19 +2036,40 @@ export default function CinemaConfigurator({ onExit }) {
         </button>
       )}
 
-      {/* barra de modos: la acción principal sobre la escena, siempre a mano */}
-      <ToolBar
-        label="Acción al tocar una butaca"
-        hidden={povUI || tourUI || (isNarrow && panelOpen)}
-        offsetX={panelOpen && !isNarrow ? PANEL_OFFSET : 0}
-        items={[
-          { key: 'vip', label: 'VIP', dot: STATE_COLORS.vip, active: mode === 'vip', shortcut: '1', onClick: () => setMode('vip') },
-          { key: 'block', label: 'Bloquear', icon: icons.ban, active: mode === 'block', shortcut: '2', onClick: () => setMode('block') },
-          { key: 'clear', label: 'Normal', icon: icons.eraser, active: mode === 'clear', shortcut: '3', onClick: () => setMode('clear') },
-          { sep: true },
-          { key: 'pov', label: 'Ver desde la butaca', icon: icons.eye, active: mode === 'pov', shortcut: 'V', onClick: () => setMode(mode === 'pov' ? 'vip' : 'pov') },
-        ]}
-      />
+      {povUI ? (
+        <SeatPreviewBar
+          seat={povSeat}
+          vip={povSeat.autoVip || seatStates.current.get(povSeat.key) === 'vip'}
+          index={preview.index}
+          count={selectionCount}
+          playing={playing}
+          arrived={arrivedSeat === povSeat}
+          onStep={stepPreview}
+          onPlay={togglePlayback}
+          onClose={() => setPreview(null)}
+        />
+      ) : (
+        <ToolBar
+          label="Selección y vista de butacas"
+          hidden={tourUI}
+          offsetX={panelOpen && !isNarrow ? PANEL_OFFSET : 0}
+          items={[
+            { key: 'select', label: 'Seleccionar butaca', icon: icons.check, active: mode === 'select', shortcut: 'S', onClick: () => chooseMode('select') },
+            { key: 'preview', label: selectionCount > 1 ? 'Ver butacas seleccionadas' : 'Ver butaca seleccionada',
+              icon: icons.eye, disabled: !selectionCount, shortcut: 'V', onClick: startPreview },
+          ]}
+        />
+      )}
+
+      {!panelOpen && !povUI && !tourUI && selectionCount > 0 && (
+        <button
+          className="t3d-selection-summary"
+          onClick={() => { setTab('venta'); setPanelOpen(true); }}
+        >
+          <Ic size={16}>{icons.ticket}</Ic>
+          {selectionDetail} · {fmtEUR(selectionTotal)}
+        </button>
+      )}
 
       {toast}
 
@@ -2138,13 +2116,18 @@ export default function CinemaConfigurator({ onExit }) {
       >
         {uiPref.tab === 'venta' && (
           <div className="t3d-tabpanel" key="venta">
+            {selectionCount > 0 && (
+              <ProposalCard
+                title={describeSeats(selectedSeats)}
+                detail={selectionDetail}
+                total={selectionTotal}
+                onConfirm={confirmProposal}
+                onCancel={() => updateSelection([])}
+              />
+            )}
             <Section
-              label="Comprar entradas"
-              footnote={
-                proposal && !proposal.keys.length
-                  ? proposal.label
-                  : 'Busca el bloque contiguo libre con mejor visión de la pantalla.'
-              }
+              label="Sugerencia automática"
+              footnote="También puedes marcar butacas en el plano y ver la pantalla desde cada una antes de confirmar la venta."
             >
               <Row label="Entradas">
                 <Stepper value={buyN} min={1} max={8} onChange={setBuyN} label="Número de entradas" />
@@ -2154,15 +2137,6 @@ export default function CinemaConfigurator({ onExit }) {
                 Sugerir mejores asientos
               </RowButton>
             </Section>
-            {proposal && proposal.keys.length > 0 && (
-              <ProposalCard
-                title={proposal.label}
-                detail={`${proposal.keys.length} ${proposal.keys.length === 1 ? 'entrada' : 'entradas'}`}
-                total={proposal.total}
-                onConfirm={confirmProposal}
-                onCancel={clearProposal}
-              />
-            )}
 
             <Section label="Taquilla">
               <Row label="Recaudación" detail={fmtEUR(revenue)} strong />
@@ -2191,6 +2165,18 @@ export default function CinemaConfigurator({ onExit }) {
 
         {uiPref.tab === 'sala' && (
           <div className="t3d-tabpanel" key="sala">
+            <Section
+              label="Editar butacas"
+              plain
+              footnote="Arrastra para editar varias butacas o pulsa el número de una fila para editarla entera."
+            >
+              <Segmented
+                label="Editar butacas"
+                options={EDIT_MODES}
+                value={mode}
+                onChange={(value) => chooseMode(mode === value ? 'select' : value)}
+              />
+            </Section>
             {plan && <HallFigure plan={plan} />}
             <Section label="Butacas">
               <SliderRow label="Filas" value={params.rows} min={3} max={24} step={1} onChange={setP('rows')} />
@@ -2243,10 +2229,12 @@ export default function CinemaConfigurator({ onExit }) {
 
             <Section
               label="Atajos de teclado"
-              footnote="Arrastra para orbitar, rueda o pellizco para el zoom. Arrastra sobre las butacas para marcar varias; toca el número de fila para marcarla entera."
+              footnote="Arrastra para girar la cámara. Usa la rueda o pellizca para acercarte."
             >
               <Row label="VIP · Bloquear · Normal"><span className="t3d-kbd">1</span><span className="t3d-kbd">2</span><span className="t3d-kbd">3</span></Row>
-              <Row label="Ver desde la butaca"><span className="t3d-kbd">V</span></Row>
+              <Row label="Seleccionar butaca"><span className="t3d-kbd">S</span></Row>
+              <Row label="Ver selección · Pausar · Reanudar"><span className="t3d-kbd">V</span></Row>
+              <Row label="Butaca anterior · Siguiente"><span className="t3d-kbd">←</span><span className="t3d-kbd">→</span></Row>
               <Row label="Vista general"><span className="t3d-kbd">H</span></Row>
               <Row label="Mostrar u ocultar el panel"><span className="t3d-kbd">M</span></Row>
               <Row label="Deshacer · Rehacer"><span className="t3d-kbd">⌘Z</span><span className="t3d-kbd">⇧⌘Z</span></Row>
@@ -2255,6 +2243,44 @@ export default function CinemaConfigurator({ onExit }) {
           </div>
         )}
       </Panel>
+    </div>
+  );
+}
+
+function SeatPreviewBar({ seat, vip, index, count, playing, arrived, onStep, onPlay, onClose }) {
+  const multiple = count > 1;
+  const playLabel = playing ? 'Pausar recorrido' : index === count - 1 ? 'Repetir recorrido' : 'Reanudar recorrido';
+  return (
+    <div className="t3d-preview" role="toolbar" aria-label="Vista de las butacas seleccionadas">
+      <button className="t3d-preview-back" onClick={onClose} aria-label="Volver al plano" title="Volver al plano (Esc)">
+        <Ic size={17}>{icons.back}</Ic>
+        <span>Volver al plano</span>
+      </button>
+      <span className="t3d-toolbar-sep" />
+      {multiple && (
+        <button onClick={() => onStep(-1)} aria-label="Butaca anterior" title="Butaca anterior (←)">
+          <Ic size={19}><path d="m15 6-6 6 6 6" /></Ic>
+        </button>
+      )}
+      <div className="t3d-preview-seat" role="status" aria-atomic="true">
+        <span>{multiple && `${index + 1} de ${count} · `}{vip ? 'VIP' : 'Estándar'}</span>
+        <strong>{describeSeats([seat])}</strong>
+      </div>
+      {multiple && (
+        <>
+          <button onClick={() => onStep(1)} aria-label="Butaca siguiente" title="Butaca siguiente (→)">
+            <Ic size={19}><path d="m9 6 6 6-6 6" /></Ic>
+          </button>
+          <button className="t3d-preview-play" onClick={onPlay} aria-label={playLabel} title={`${playLabel} (V)`}>
+            {playing && arrived && (
+              <svg className="t3d-preview-ring" viewBox="0 0 40 40" aria-hidden="true">
+                <circle cx="20" cy="20" r="19" pathLength="1" style={{ animationDuration: `${SEAT_VIEW_MS}ms` }} />
+              </svg>
+            )}
+            <Ic size={16}>{playing ? <path d="M8 5v14M16 5v14" strokeWidth="3" /> : icons.play}</Ic>
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -2351,25 +2377,6 @@ const ui = {
     fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
     textAlign: 'center',
     lineHeight: 1.4,
-  },
-  backBtn: {
-    position: 'absolute',
-    top: 14,
-    left: '50%',
-    transform: 'translateX(-50%)',
-    padding: '11px 22px',
-    borderRadius: 999,
-    border: '1px solid rgba(216,35,42,.6)',
-    background: 'rgba(216,35,42,.9)',
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: 600,
-    cursor: 'pointer',
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
-    boxShadow: '0 8px 30px rgba(0,0,0,.5)',
-    display: 'flex',
-    whiteSpace: 'nowrap',
-    alignItems: 'center',
   },
   tip: {
     position: 'absolute',

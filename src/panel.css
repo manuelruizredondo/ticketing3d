@@ -748,7 +748,8 @@
 }
 
 /* ---- barra de herramientas flotante sobre la escena --------------------------------------- */
-.t3d-toolbar {
+.t3d-toolbar,
+.t3d-preview {
   --ox: 0px;
   position: absolute;
   top: 14px;
@@ -777,7 +778,8 @@
   transform: translate(-50%, -8px);
   pointer-events: none;
 }
-.t3d-toolbar button {
+.t3d-toolbar button,
+.t3d-preview button {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -790,7 +792,8 @@
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
-.t3d-toolbar button:hover {
+.t3d-toolbar button:enabled:hover,
+.t3d-preview button:hover {
   background: rgba(255, 255, 255, 0.1);
 }
 .t3d-toolbar button[aria-pressed='true'] {
@@ -823,6 +826,137 @@
   }
   .t3d-toolbar button {
     padding: 9px 11px;
+  }
+}
+
+/* Cine: las dos acciones mantienen el texto incluso con el panel abierto. */
+.t3d-cinema .t3d-toolbar,
+.t3d-preview {
+  background: rgba(26, 29, 36, 0.83);
+}
+.t3d-cinema .t3d-toolbar {
+  display: grid;
+  grid-template-columns: 46fr 54fr;
+  /* Margen para la flecha de salida y el menú o panel de la derecha. */
+  width: min(366px, calc(100% - 124px - var(--ox) * 1.74));
+}
+.t3d-cinema .t3d-toolbar button > span:last-child {
+  display: inline;
+  white-space: normal;
+  text-wrap: balance;
+}
+.t3d-cinema .t3d-toolbar button {
+  justify-content: center;
+  height: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  line-height: 1.15;
+  font-weight: 500;
+}
+.t3d-cinema .t3d-toolbar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.t3d-cinema .t3d-toolbar button:last-child:enabled {
+  color: #a7f3d0;
+  background: rgba(52, 211, 153, 0.14);
+}
+.t3d-cinema .t3d-toolbar button:last-child:enabled:hover {
+  background: rgba(52, 211, 153, 0.25);
+}
+.t3d-selection-summary {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1px solid rgba(52, 211, 153, 0.6);
+  border-radius: 999px;
+  background: rgba(10, 26, 20, 0.94);
+  color: #a7f3d0;
+  font: 500 14px/1 'Jost', system-ui, sans-serif;
+  cursor: pointer;
+}
+@media (max-width: 490px), (min-width: 641px) and (max-width: 820px) {
+  .t3d-cinema .t3d-toolbar button {
+    gap: 4px;
+    padding: 6px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 641px) and (max-width: 840px) {
+  .t3d-cinema .t3d-toolbar {
+    left: calc(50% - var(--ox) * 0.87);
+  }
+}
+@media (max-width: 385px), (min-width: 641px) and (max-width: 690px) {
+  .t3d-cinema .t3d-toolbar button svg {
+    display: none;
+  }
+}
+
+/* El recorrido muestra la posición y el tiempo hasta la siguiente butaca. */
+.t3d-preview {
+  left: 50%;
+}
+.t3d-preview button {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+  justify-content: center;
+}
+.t3d-preview-seat {
+  min-width: 124px;
+  padding: 0 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.t3d-preview-seat span {
+  display: block;
+  color: #a7f3d0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.t3d-preview-seat strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.t3d-preview .t3d-preview-play {
+  position: relative;
+  color: #a7f3d0;
+  background: rgba(52, 211, 153, 0.15);
+}
+.t3d-preview-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-dasharray: 1;
+}
+.t3d-preview-ring circle {
+  animation: t3d-preview-progress linear both;
+}
+@keyframes t3d-preview-progress {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@media (max-width: 465px) {
+  .t3d-preview:has(.t3d-preview-play) .t3d-preview-back span {
+    display: none;
+  }
+  .t3d-preview {
+    gap: 0;
+  }
+  .t3d-preview-seat strong {
+    font-size: 13px;
   }
 }
 

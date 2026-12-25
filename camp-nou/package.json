@@ -1,0 +1,17 @@
+{
+  "name": "camp-nou-selector",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "rollup -c",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "@rollup/plugin-terser": "^1.1.0",
+    "rollup": "^4.71.1"
+  }
+}
