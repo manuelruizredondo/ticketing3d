@@ -25,6 +25,7 @@ const Z_B = Z_A + WIN_EVERY * 93;
 const L_NOSE = 9.1;
 const L_TAIL = 15.2;
 const Z_CUT_END = Z_B + R_IN + 0.35; // a partir de aquí la cola no se corta
+const Z_CUT_FRONT = Z_A - R_IN - 0.35; // ni el morro por delante de aquí
 const NOSE = Z_A - L_NOSE;
 const TAIL = Z_B + L_TAIL;
 
@@ -87,16 +88,37 @@ export const A380_PLAN = {
 };
 
 // ---- secciones del casco ------------------------------------------------------
-const noseW = (t) => Math.sqrt(Math.max(0, 1 - Math.pow(t, 1.7)));
-const noseTop = (t) => Math.pow(Math.max(0, 1 - Math.pow(t, 1.5)), 1.05);
-const noseLow = (t) => Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.2)));
+const Y_TIP = -1; // altura de la punta
+const noseW = (t) => Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.15)));
+const noseLow = (t) => Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.5)));
+// perfil superior [distancia a la punta, altura sobre ella]: bulbo romo,
+// quiebro bajo el parabrisas y frente que sube hasta el lomo
+const NOSE_TOP = [
+  [0, 0], [0.03, 0.34], [0.1, 0.6], [0.28, 0.96], [0.6, 1.32], [1.1, 1.66], [1.7, 1.95], [2.35, 2.21],
+  [2.7, 2.44], [3.5, 3.13], [4.6, 4], [5.8, 4.74], [7, 5.26], [8.1, 5.59], [L_NOSE, Y_TOP - Y_TIP],
+];
+// interpolación monótona (Fritsch-Carlson): suave y sin ondas entre puntos
+const monotone = (pts) => {
+  const n = pts.length;
+  const d = pts.slice(1).map(([x, y], i) => (y - pts[i][1]) / (x - pts[i][0]));
+  const m = pts.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
+  return (x) => {
+    let i = 0;
+    while (i < n - 2 && x > pts[i + 1][0]) i++;
+    const h = pts[i + 1][0] - pts[i][0];
+    const t = THREE.MathUtils.clamp((x - pts[i][0]) / h, 0, 1);
+    return pts[i][1] * (1 + 2 * t) * (1 - t) ** 2 + m[i] * h * t * (1 - t) ** 2 +
+      pts[i + 1][1] * t * t * (3 - 2 * t) + m[i + 1] * h * t * t * (t - 1);
+  };
+};
+const noseRise = monotone(NOSE_TOP);
 const tailS = (t) => 1 - 0.9 * Math.pow(t, 1.5);
 
 // escala de la sección en z alrededor de la altura `y`: ancho, techo y panza
 const sectionAt = (z) => {
   if (z < Z_A) {
     const t = Math.min(1, (Z_A - z) / L_NOSE);
-    return { y: -1.35, w: noseW(t), up: noseTop(t), down: noseLow(t) };
+    return { y: Y_TIP, w: noseW(t), up: noseRise((1 - t) * L_NOSE) / (Y_TOP - Y_TIP), down: noseLow(t) };
   }
   if (z > Z_B) {
     const s = tailS(Math.min(1, (z - Z_B) / L_TAIL));
@@ -211,8 +233,10 @@ const grid = (nu, nv, fn) => {
 // perfil simétrico de ala, 0 en ambos bordes y ±0,5 en el grueso máximo
 const foil = (c) => 5 * (0.2969 * Math.sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c ** 3 - 0.1036 * c ** 4);
 
-const wingY = (x) => -2.1 + 0.09 * (x - 3.5) + 0.0018 * (x - 3.5) ** 2;
-const wingThick = (x) => (lerpAt(WING_TE, x) - lerpAt(WING_LE, x)) * 0.1 + 0.04;
+// sube deprisa en la raíz y luego se tiende
+const wingY = (x) => -2.8 + 0.11 * (x - 3.5) + 0.0009 * (x - 3.5) ** 2 + 0.75 * (1 - Math.exp((3.5 - x) / 5));
+// raíz gruesa que se afina hacia la punta
+const wingThick = (x) => (lerpAt(WING_TE, x) - lerpAt(WING_LE, x)) * (0.128 - 0.001 * x) + 0.04;
 const wingTop = (x, z) => {
   const le = lerpAt(WING_LE, x);
   const c = THREE.MathUtils.clamp((z - le) / (lerpAt(WING_TE, x) - le), 0, 1);
@@ -231,21 +255,63 @@ const aero = (span, le, te, yAt, thick) => grid(span.length - 1, 32, (u, v) => {
 // ---- materiales propios --------------------------------------------------------
 export function a380Materials({ mkStd, srgb, clip, winAlpha }) {
   const paint = (hex, opts = {}) => new THREE.MeshPhysicalMaterial({
-    color: srgb(hex), roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.22, envMapIntensity: 0.45, ...opts,
+    color: srgb(hex), roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 0.5, ...opts,
   });
   const cut = { clippingPlanes: clip, clipShadows: true };
+  const PEARL = 0xa9aaa9;
+  // cono del motor: negro con la espiral amarilla
+  const cv = document.createElement('canvas');
+  cv.width = 256;
+  cv.height = 128;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#0b0c0e';
+  g.fillRect(0, 0, 256, 128);
+  g.strokeStyle = '#d8c21c';
+  g.lineWidth = 9;
+  g.beginPath();
+  g.moveTo(0, 66);
+  g.lineTo(256, 122);
+  g.stroke();
+  const swirl = new THREE.CanvasTexture(cv);
+  swirl.encoding = THREE.sRGBEncoding;
+  const lv = document.createElement('canvas');
+  lv.width = 512;
+  lv.height = 64;
+  const lg = lv.getContext('2d');
+  lg.fillStyle = '#2c3036';
+  lg.font = 'italic 700 50px Helvetica, Arial, sans-serif';
+  lg.textBaseline = 'middle';
+  lg.fillText('AIRBUS A380', 60, 34);
+  const label = new THREE.CanvasTexture(lv);
+  label.encoding = THREE.sRGBEncoding;
+  label.anisotropy = 8;
   return {
-    shell: paint(0xc6cad0, { ...cut, alphaMap: winAlpha, alphaTest: 0.5 }),
-    nose: paint(0xc6cad0, cut),
-    tail: paint(0xc6cad0),
-    fin: paint(0xa3aab4),
-    wing: paint(0x989fa9, { roughness: 0.42 }),
-    flap: paint(0xcdd1d7, { roughness: 0.45, side: THREE.DoubleSide }),
-    line: mkStd({ color: srgb(0x7d8591), roughness: 0.8, side: THREE.DoubleSide }),
-    doorCut: mkStd({ color: srgb(0x7d8591), roughness: 0.8, ...cut }),
+    label: mkStd({ map: label, transparent: true, roughness: 0.6, depthWrite: false, side: THREE.BackSide }),
+    // la rejilla de estos parches mira hacia dentro: así no tapan la vista desde la cabina
+    door: paint(0x9a9da0, { ...cut, side: THREE.BackSide }),
+    peep: mkStd({ color: srgb(0x0e131b), roughness: 0.1, metalness: 0.3, side: THREE.BackSide, ...cut }),
+    mark: mkStd({ color: srgb(0xb3262a), roughness: 0.6, side: THREE.BackSide, ...cut }),
+    stop: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.BackSide, ...cut }),
+    shell: paint(PEARL, { ...cut, alphaMap: winAlpha, alphaTest: 0.5 }),
+    nose: paint(PEARL, cut),
+    tail: paint(PEARL),
+    fin: paint(0x9fa1a3),
+    wing: paint(0x696e75, { roughness: 0.42, clearcoat: 0.5 }),
+    flap: paint(0x83878d, { roughness: 0.45, clearcoat: 0.4, side: THREE.DoubleSide }),
+    lip: mkStd({ color: srgb(0xb9bcc0), roughness: 0.32, metalness: 0.35, envMapIntensity: 0.6, side: THREE.DoubleSide }),
+    blade: mkStd({ color: srgb(0x565b63), roughness: 0.38, metalness: 0.6, envMapIntensity: 0.6, side: THREE.DoubleSide }),
+    swirl: mkStd({ map: swirl, roughness: 0.4 }),
+    core: mkStd({ color: srgb(0x333b4d), roughness: 0.4, metalness: 0.5, envMapIntensity: 0.6, side: THREE.DoubleSide }),
+    plug: mkStd({ color: srgb(0x776b5e), roughness: 0.4, metalness: 0.7, envMapIntensity: 0.7 }),
+    seam: mkStd({ color: srgb(0x8a8d90), roughness: 0.7 }),
+    handle: mkStd({ color: srgb(0x6f7377), roughness: 0.7, side: THREE.BackSide, ...cut }),
+    red: mkStd({ color: srgb(0xb3262a), roughness: 0.6 }),
+    line: mkStd({ color: srgb(0x5d636b), roughness: 0.8, side: THREE.DoubleSide }),
+    doorCut: mkStd({ color: srgb(0x5d636b), roughness: 0.8, ...cut }),
     cap: mkStd({ color: srgb(0xc4c8ce), roughness: 0.75, side: THREE.DoubleSide }),
     wall: mkStd({ color: srgb(0xe9e3d9), roughness: 0.9, side: THREE.BackSide, ...cut }),
     pane: mkStd({ color: srgb(0x0e131b), roughness: 0.1, metalness: 0.3, side: THREE.DoubleSide }),
+    cockpit: mkStd({ color: srgb(0x2d3b4e), roughness: 0.08, metalness: 0.5, envMapIntensity: 0.9, side: THREE.DoubleSide }),
     tile: mkStd({ color: srgb(0xcfc8bc), roughness: 0.6 }),
     pit: mkStd({ color: srgb(0x1c1d24), roughness: 1, side: THREE.BackSide }),
   };
@@ -286,11 +352,24 @@ export function buildA380({ t, group, cutY }) {
   mesh(keep(skin(LINER, tube)), mats.liner, false);
   const shell = mesh(keep(skin(HALF, tube)), A.shell);
   shell.customDepthMaterial = t.winDepth; // el sol entra por las ventanillas
-  mesh(keep(skin(HALF, steps(NOSE + 0.001, Z_A, 40, (k) => k * k))), A.nose);
-  mesh(keep(skin(HALF, steps(Z_B, Z_CUT_END, 8))), A.nose);
-  mesh(keep(skin(HALF, steps(Z_CUT_END, TAIL, 26))), A.tail);
+  // morro y cola: una sola piel cada uno, repartida entre la parte que se abre
+  // con la maqueta y la que no
+  const halves = (zs, from, k, to, matA, matB) => {
+    const geo = keep(skin(HALF, zs));
+    const all = geo.index.array;
+    const row = all.length / (zs.length - 1);
+    [[from, k, matA], [k, to, matB]].forEach(([a, b, mat]) => {
+      const part = keep(new THREE.BufferGeometry());
+      for (const name of ['position', 'normal', 'uv']) part.setAttribute(name, geo.getAttribute(name));
+      part.setIndex(new THREE.BufferAttribute(all.slice(a * row, b * row), 1));
+      mesh(part, mat);
+    });
+  };
+  // un anillo de más, sin dibujar, para que las normales casen con el tramo recto
+  halves([...steps(NOSE + 0.0005, Z_CUT_FRONT, 56, (k) => k * k), ...steps(Z_CUT_FRONT, Z_A, 14).slice(1), Z_A + 0.5], 0, 56, 70, A.tail, A.nose);
+  halves([Z_B - 0.5, ...steps(Z_B, Z_CUT_END, 8), ...steps(Z_CUT_END, TAIL, 26).slice(1)], 1, 9, 35, A.nose, A.tail);
 
-  // cara del corte donde la cola conserva su techo
+  // caras del corte donde el morro y la cola conservan su techo
   const face = (z) => {
     const s = sectionAt(z);
     const pts = HALF.map(([x, y]) => place(s, x, y));
@@ -298,6 +377,7 @@ export function buildA380({ t, group, cutY }) {
     return keep(new THREE.ShapeGeometry(new THREE.Shape(all.map(([x, y]) => new THREE.Vector2(x, y)))));
   };
   mesh(face(Z_CUT_END), A.cap).position.z = Z_CUT_END;
+  mesh(face(Z_CUT_FRONT), A.cap).position.z = Z_CUT_FRONT;
   mesh(face(TAIL), mats.fan).position.z = TAIL;
 
   // extremos redondeados de la cabina: el perfil del forro en revolución
@@ -310,16 +390,17 @@ export function buildA380({ t, group, cutY }) {
 
   // tapa del corte: la silueta del casco a esa altura menos la cabina
   const outline = [];
-  for (const z of [...steps(NOSE + 0.05, Z_A, 60), ...steps(Z_B, Z_CUT_END, 8)]) {
+  for (const z of [...steps(Z_CUT_FRONT, Z_A, 24), ...steps(Z_B, Z_CUT_END, 8)]) {
     const s = sectionAt(z);
     const k = cutY >= s.y ? s.up : s.down;
     const y = s.y + (cutY - s.y) / Math.max(k, 0.001);
     if (y < Y_TOP - 0.002) outline.push([halfWidth(y) * s.w, z]);
   }
-  outline.unshift([0, outline[0][1] - 0.12]);
+  outline.unshift([0, Z_CUT_FRONT]);
+  outline.push([0, Z_CUT_END]);
   const capShape = new THREE.Shape([
     ...outline.map(([x, z]) => new THREE.Vector2(x, z)),
-    ...outline.slice(1).reverse().map(([x, z]) => new THREE.Vector2(-x, z)),
+    ...outline.slice(1, -1).reverse().map(([x, z]) => new THREE.Vector2(-x, z)),
   ]);
   const rCut = Math.sqrt(R_IN * R_IN - (cutY - YC) ** 2);
   const stadium = (r, Cls) => {
@@ -337,15 +418,70 @@ export function buildA380({ t, group, cutY }) {
   cap.visible = t.cutPlane.constant < cutY + 0.05;
   t.rims = [cap];
 
-  // parabrisas: seis lunas sobre la frente del morro
-  const pane = (a0, a1) => keep(grid(8, 6, (u, v) => {
-    const a = a0 + (a1 - a0) * v;
-    const z = -5.55 + 0.75 * Math.abs(a) + 1.15 * u;
-    const [x, y] = place(sectionAt(z), R_OUT * Math.sin(a), YC + R_OUT * Math.cos(a));
-    return [x * 1.004, y + 0.018, z];
-  }));
+  const onSkin = (sx, z, y, off = 0.012) => {
+    const at = (zz, yy) => {
+      const q = sectionAt(zz);
+      const [px, py] = place(q, 1, q.y + (yy - q.y) / (yy >= q.y ? q.up : q.down));
+      return new THREE.Vector3(px * halfWidth(q.y + (py - q.y) / (py >= q.y ? q.up : q.down)), py, zz);
+    };
+    const p = at(z, y);
+    const n = at(z, y + 0.02).sub(p).cross(at(z + 0.02, y).sub(p)).normalize();
+    if (n.x < 0) n.negate();
+    p.addScaledVector(n, off);
+    p.x *= sx;
+    n.x *= sx;
+    return { p, n };
+  };
+  // proyecta un punto de la vista frontal (x, y) sobre la piel del morro
+  const onNose = (x, y, off = 0.012) => {
+    let lo = NOSE;
+    let hi = Z_A;
+    for (let i = 0; i < 30; i++) {
+      const z = (lo + hi) / 2;
+      const q = sectionAt(z);
+      const k = y >= q.y ? q.up : q.down;
+      const y1 = q.y + (y - q.y) / Math.max(k, 1e-4);
+      const inside = y1 < Y_TOP && y1 > Y_BOTTOM && Math.abs(x) <= halfWidth(y1) * q.w;
+      if (inside) hi = z;
+      else lo = z;
+    }
+    return [x, y + off, hi - off];
+  };
+  // parabrisas: dos lunas frontales y dos laterales inclinadas por banda
+  const panes = [
+    [[0.06, 1.96], [0.98, 1.92], [1.16, 1.38], [0.06, 1.3]],
+    [[1.13, 1.88], [1.44, 1.8], [1.94, 1.06], [1.4, 1.2]],
+    [[1.57, 1.75], [1.8, 1.67], [2.36, 0.92], [2.09, 1.01]],
+  ];
   for (const s of [-1, 1]) {
-    for (const [a0, a1] of [[0.015, 0.27], [0.32, 0.62], [0.67, 0.95]]) mesh(pane(s * a0, s * a1), A.pane, false);
+    for (const [tl, tr, br, bl] of panes) {
+      mesh(keep(grid(14, 14, (u, v) => {
+        const at = (k) => (tl[k] * (1 - u) + tr[k] * u) * (1 - v) + (bl[k] * (1 - u) + br[k] * u) * v;
+        return onNose(s * at(0), at(1));
+      })), A.cockpit, false);
+    }
+    // sondas del morro
+    for (const [x, y, mat] of [[2.75, 0.35, A.pane], [2.9, -0.35, A.red], [2.85, -0.8, A.pane]]) {
+      const [px, py, z] = onNose(s * x, y);
+      mesh(keep(new THREE.SphereGeometry(0.07, 12, 8)), mat, false).position.set(px, py, z);
+    }
+  }
+  // contorno de una sección: juntas de chapa del casco
+  const hoop = (z, mat) => {
+    const q = sectionAt(z);
+    const pts = HALF.map(([x, y]) => place(q, x * 1.001, y));
+    const loop = [...pts, ...pts.slice(1, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => new THREE.Vector3(x, y, z));
+    mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 140, 0.012, 4, true)), mat, false);
+  };
+  hoop(NOSE + 1.55, A.seam);
+  hoop(NOSE + 5.2, A.seam);
+  hoop(Z_CUT_END + 5.5, A.seam);
+  // antenas del lomo
+  for (const z of [6, 17, 30, 44]) {
+    const blade = mesh(unitBox, A.nose, false);
+    blade.scale.set(0.05, 0.42, 0.4);
+    blade.position.set(0, Y_TOP + 0.14, z);
+    blade.rotation.x = -0.5;
   }
 
   // ---- ventanillas ----
@@ -369,26 +505,58 @@ export function buildA380({ t, group, cutY }) {
       dummy.lookAt(0, YC, z);
     }).receiveShadow = true;
   });
+  // puertas: [altura, centros]; las de arriba, con las jambas entre dos ventanillas
+  const doors = [
+    [-1.45, [-1.5, 8, 21.4, 34.6, 48.4]],
+    [0.78, [3, 33, 85].map((n) => Z_A + n * WIN_EVERY)],
+  ];
   // cubierta principal: solo se ve por fuera
-  instances(
-    keep(new THREE.ShapeGeometry(new THREE.Shape(windowOutline(0.13, 0.19)))), A.pane, Math.round(windows) - 2,
-    (sx, z) => {
-      dummy.position.set(sx * (halfWidth(-1.3) + 0.012), -1.3, z + WIN_EVERY);
-      dummy.rotation.set(0, (sx * Math.PI) / 2, 0);
-    }
+  const deck = steps(-0.35, Z_B + 1.2, Math.round((Z_B + 1.55) / WIN_EVERY))
+    .filter((z) => doors[0][1].every((d) => Math.abs(z - d) > 0.85));
+  const deckWin = new THREE.InstancedMesh(
+    keep(new THREE.ShapeGeometry(new THREE.Shape(windowOutline(0.125, 0.18)))), A.pane, deck.length * 2
   );
-  // contorno de las puertas de las dos cubiertas
-  const doors = [[-1.55, [4.5, 14.2, 25.4, 36.4, 47.6]], [0.72, [3, 33, 85].map((n) => Z_A + n * WIN_EVERY)]]; // jambas entre dos ventanillas
+  deck.forEach((z, i) => [-1, 1].forEach((sx, j) => {
+    const { p, n } = onSkin(sx, z, -1.25, 0.02);
+    dummy.position.copy(p);
+    dummy.lookAt(n.add(p));
+    dummy.updateMatrix();
+    deckWin.setMatrixAt(i * 2 + j, dummy.matrix);
+  }));
+  deckWin.frustumCulled = false;
+  group.add(deckWin);
+  t.disposables.push(deckWin);
+
+  // hoja, contorno, mirilla y marcas de cada puerta
+  const patch = (sx, z0, y0, w, h, off, mat, r = 0) => mesh(keep(grid(8, 12, (u, v) => {
+    // esquinas redondeadas: la hoja se estrecha arriba y abajo
+    const dy = Math.max(0, Math.abs(v - 0.5) * h - (h / 2 - r));
+    const ww = w - 2 * (r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+    return onSkin(sx, z0 + sx * (0.5 - u) * ww, y0 + (v - 0.5) * h, off).p.toArray();
+  })), mat, false);
   for (const [y0, zs] of doors) {
     for (const z0 of zs) {
       for (const sx of [-1, 1]) {
-        const at = (z, y) => new THREE.Vector3(sx * (halfWidth(y) + 0.012), y, z);
-        const ring = windowOutline(WIN_EVERY, 1.0, 7, 40).map((p) => at(z0 + p.x, y0 + p.y));
+        const ring = windowOutline(0.55, 1.0, 7, 40).map((p) => onSkin(sx, z0 + p.x, y0 + p.y).p);
         const curve = new THREE.CatmullRomCurve3(ring, true);
-        const door = mesh(keep(new THREE.TubeGeometry(curve, 80, 0.022, 4, true)), y0 > 0 ? A.doorCut : A.line, false);
-        door.receiveShadow = false;
+        mesh(keep(new THREE.TubeGeometry(curve, 80, 0.02, 4, true)), y0 > 0 ? A.doorCut : A.line, false).receiveShadow = false;
+        patch(sx, z0, y0, 1.08, 1.96, 0.012, A.door, 0.2);
+        patch(sx, z0 + 0.22, y0 + 0.3, 0.17, 0.26, 0.024, A.peep, 0.08);
+        patch(sx, z0 - 0.02, y0 + 0.62, 0.2, 0.06, 0.024, A.mark);
+        patch(sx, z0 - 0.2, y0 + 0.24, 0.24, 0.2, 0.024, A.handle);
+        patch(sx, z0 - 0.02, y0 + 0.02, 0.12, 0.3, 0.024, A.handle);
       }
     }
+  }
+  // rótulo del modelo, tras la primera puerta
+  for (const sx of [-1, 1]) patch(sx, 3.6, -1.95, 2.6, 0.325, 0.02, A.label);
+  // la luz que entra por un costado no sale por las ventanillas del otro
+  for (const sx of [-1, 1]) {
+    const stop = mesh(unitPlane, A.stop);
+    stop.scale.set(Z_B - Z_A, 0.7, 1);
+    stop.rotation.y = (sx * Math.PI) / 2;
+    stop.position.set(sx * (R_OUT + 0.03), WIN_Y, (Z_A + Z_B) / 2);
+    stop.receiveShadow = false;
   }
   const mid = (Z_A + Z_B) / 2;
   const len = Z_B - Z_A;
@@ -668,21 +836,69 @@ export function buildA380({ t, group, cutY }) {
   const flap = onWing(4.07, 33.4, flapZ, (x) => te(x) - 0.04);
   const joints = [10.9, 20.95, 27].map((x) => onWing(x, x + 0.06, (q) => flapZ(q) - 0.01, (q) => te(q) - 0.02, 1));
   joints.forEach((g) => g.translate(0, 0.012, 0));
-  const podGeo = keep(new THREE.SphereGeometry(1, 16, 12));
-  podGeo.scale(0.24, 0.3, 1.9);
+  // juntas del cajón central y de los alerones
+  const wingLine = (pts) => {
+    const curve = new THREE.CatmullRomCurve3(
+      pts.map(([x, z]) => new THREE.Vector3(x, wingTop(x, z) + 0.035, z)), false, 'catmullrom', 0.01
+    );
+    return keep(new THREE.TubeGeometry(curve, 60, 0.03, 4));
+  };
+  const spanLine = (z, x0, x1) => wingLine(steps(x0, x1, 24).map((x) => [x, z(x)]));
+  const seams = [
+    spanLine((x) => lerpAt(slatBack, x) + 0.05, 4.2, 36.2),
+    spanLine((x) => flapZ(x) - 0.75, 4.2, 33.2),
+    wingLine([[33.4, 37.2], [33.4, 38.8]]),
+    wingLine([[36.2, le(36.2) + 0.2], [36.2, te(36.2) - 0.1]]),
+  ];
 
-  const nac = keep(new THREE.LatheGeometry(
-    [[1.5, 0.1], [1.56, 0], [1.72, 0.06], [1.9, 0.7], [1.93, 1.9], [1.8, 3.6], [1.42, 5]].map(([r, y]) => new THREE.Vector2(r, y)), 44
-  ));
-  nac.rotateX(Math.PI / 2);
-  const fan = keep(new THREE.CircleGeometry(1.54, 40));
-  fan.rotateY(Math.PI);
-  const spin = keep(new THREE.ConeGeometry(0.42, 0.9, 24));
-  spin.rotateX(-Math.PI / 2);
-  const noz = keep(new THREE.ConeGeometry(1.05, 2.1, 32));
-  noz.rotateX(Math.PI / 2);
-  const intake = keep(new THREE.CylinderGeometry(1.5, 1.54, 0.7, 40, 1, true));
-  intake.rotateX(Math.PI / 2);
+  // carenados de los flaps: canoas que asoman tras el ala, con la punta roja
+  const canoe = (len, r, k0, k1) => {
+    const pts = steps(k0, k1, 18).map((k) => new THREE.Vector2(
+      Math.max(0.002, r * Math.pow(Math.sin(Math.PI * Math.pow(k, 0.62)), 0.75)), k * len
+    ));
+    const g = new THREE.LatheGeometry(pts, 18);
+    g.rotateX(Math.PI / 2);
+    g.scale(0.72, 1.15, 1);
+    return keep(g);
+  };
+  const pod = canoe(6.4, 0.5, 0, 0.93);
+  const podTip = canoe(6.4, 0.5, 0.93, 1);
+
+  // aletas en flecha de la punta del ala
+  const fenceShape = new THREE.Shape([[-1.1, 0], [0.75, 1.3], [1.2, 1.3], [0.95, 0], [1.15, -1.15], [0.75, -1.15]]
+    .map(([z, y]) => new THREE.Vector2(-z, y)));
+  const fenceGeo = keep(new THREE.ExtrudeGeometry(fenceShape, {
+    depth: 0.05, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 1,
+  }));
+  fenceGeo.rotateY(Math.PI / 2);
+
+  // motor: góndola, labio, álabes, cono con espiral, tobera y punta caliente
+  const turned = (pts, n = 48) => {
+    const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
+    g.rotateX(Math.PI / 2);
+    return keep(g);
+  };
+  const cowl = monotone([[0, 0], [0.3, 0.1], [0.9, 0.21], [1.8, 0.27], [2.8, 0.271]]);
+  const nac = turned([
+    ...steps(0.12, 2.6, 14).map((y) => [1.68 + cowl(y), y]),
+    [1.94, 3.1], [1.86, 3.7], [1.73, 4.3], [1.58, 4.8], [1.5, 4.8], [1.55, 4.2],
+  ]);
+  const lip = turned([[1.44, 1.05], [1.46, 0.6], [1.48, 0.2], [1.53, 0.05], [1.6, 0], [1.67, 0.03], [1.722, 0.12]]);
+  const core = turned([[1.42, 4], [1.28, 4.8], [1.02, 5.7], [0.86, 6.15], [0.8, 6.15], [0.8, 5.4]]);
+  const plug = turned([[0.62, 5.2], [0.6, 5.9], [0.38, 6.7], [0.002, 7.5]], 32);
+  const spinner = turned(steps(0, 1, 12).map((k) => [Math.max(0.002, 0.43 * Math.sqrt(k)), k * 0.62]), 32);
+  const disc = keep(new THREE.CircleGeometry(1.46, 40));
+  disc.rotateY(Math.PI);
+  const blades = [];
+  for (let i = 0; i < 24; i++) {
+    blades.push(grid(8, 3, (u, v) => {
+      const r = 0.36 + 1.07 * u;
+      const a = (i / 24) * Math.PI * 2 + 0.34 * Math.sin(u * Math.PI) - 0.1 * u + (v - 0.5) * (0.3 - 0.12 * u);
+      return [Math.cos(a) * r, Math.sin(a) * r, (v - 0.5) * (0.5 - 0.24 * u)];
+    }));
+  }
+  const fanBlades = keep(BufferGeometryUtils.mergeBufferGeometries(blades, false));
+  blades.forEach((g) => g.dispose());
 
   const stabX = [0.6, 2, 3.1, 6, 9, 11.5, 13.1, 13.8, 14.3, 14.6];
   const stabGeo = keep(aero(
@@ -705,47 +921,86 @@ export function buildA380({ t, group, cutY }) {
     add(wingGeo, A.wing);
     add(slat, A.flap).castShadow = false;
     add(flap, A.flap).castShadow = false;
-    for (const g of joints) add(g, A.line).castShadow = false;
-    for (const x of [8.9, 12.6, 16.6, 20.7, 24.6]) add(podGeo, A.flap, x, wingY(x) - 0.12, te(x) - 0.35);
-    // aleta de punta de ala, por encima y por debajo
-    const fence = add(unitBox, A.fin, 38.3, wingY(38.3), 39.9);
-    fence.scale.set(0.07, 2.1, 1.7);
-    fence.rotation.x = -0.35;
+    for (const g of [...joints, ...seams]) add(g, A.line).castShadow = false;
+    for (const [x, k] of [[8.9, 1.12], [12.6, 1.08], [16.6, 1], [20.7, 0.9], [24.6, 0.8]]) {
+      for (const [geo, mat] of [[pod, A.wing], [podTip, A.red]]) {
+        const m = add(geo, mat, x, wingY(x) - 0.42 * k - wingThick(x) * 0.12, te(x) - 4.7 * k);
+        m.scale.setScalar(k);
+        m.rotation.x = 0.05;
+      }
+    }
+    add(fenceGeo, A.fin, 38.28, wingY(38.3), 40);
     for (const [x, z, y] of ENGINES) {
-      add(nac, A.tail, x, y, z);
-      add(intake, A.cap, x, y, z + 0.4);
-      add(fan, mats.fan, x, y, z + 0.72);
-      add(spin, mats.engine, x, y, z + 0.45);
-      add(noz, mats.engine, x, y, z + 5.1);
-      // soporte: de la góndola al borde de ataque, sin asomar sobre el ala
-      const z1 = le(x) + 1.2;
-      const prof = [[z + 0.9, y + 1.6], [z + 1.4, y + 2.02], [z1, wingY(x) + 0.02], [z1, y + 1.2]];
-      const pylon = keep(new THREE.ExtrudeGeometry(
-        new THREE.Shape(prof.map(([zz, py]) => new THREE.Vector2(-zz, py))),
-        { depth: 0.26, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2 }
-      ));
-      pylon.rotateY(Math.PI / 2); // el largo de la forma pasa a z
-      add(pylon, A.flap, x - 0.13);
+      for (const [geo, mat, dz] of [
+        [nac, A.tail, 0], [lip, A.lip, 0], [core, A.core, 0], [plug, A.plug, 0],
+        [fanBlades, A.blade, 0.92], [disc, A.pane, 1.2], [spinner, A.swirl, 0.42],
+      ]) add(geo, mat, x, y, z + dz);
+      // soporte: sale del lomo de la góndola, pasa bajo el ala y acaba en punta
+      const zl = le(x);
+      const under = (zz) => wingY(x) - foil(THREE.MathUtils.clamp((zz - zl) / (te(x) - zl), 0, 1)) * wingThick(x) * 0.5;
+      const z0 = z + 0.7;
+      const z1 = zl + 6;
+      const pylon = keep(grid(36, 20, (u, v) => {
+        const zz = z0 + (z1 - z0) * u;
+        const a = v * Math.PI * 2;
+        const rise = THREE.MathUtils.clamp((zz - z0) / (zl + 0.3 - z0), 0, 1);
+        const top = zz < zl + 0.3
+          ? THREE.MathUtils.lerp(y + 1.72, wingY(x) + 0.02, Math.sin((rise * Math.PI) / 2))
+          : under(zz) + 0.08;
+        const drop = THREE.MathUtils.smoothstep(zz, z + 4, z1);
+        const low = Math.min(top - 0.02, THREE.MathUtils.lerp(y + 1.35, under(z1), drop));
+        const box = (n) => Math.sign(n) * Math.pow(Math.abs(n), 0.55);
+        return [-foil(u) * 0.62 * box(Math.cos(a)), (top + low) / 2 + ((top - low) / 2) * box(Math.sin(a)), zz];
+      }));
+      add(pylon, A.flap, x);
     }
     add(stabGeo, A.tail);
   }
 
-  // deriva: el mismo perfil, levantado sobre la cola
-  const finGeo = keep(grid(10, 32, (u, v) => {
+  // deriva: alta y en flecha, con el arranque curvo sobre el lomo y punta redonda
+  const FIN_Y = 3.2;
+  const FIN_H = 14.4;
+  const finLe = (u) => 55 + 11.6 * u - 4.2 * (1 - u) ** 12 + 1.5 * Math.max(0, (u - 0.93) / 0.07) ** 2;
+  const finTe = (u) => 66.6 + 5 * u;
+  const finThick = (u) => (finTe(u) - finLe(u)) * 0.085 * Math.sqrt(Math.max(0, 1 - Math.max(0, (u - 0.95) / 0.05) ** 2));
+  mesh(keep(grid(48, 32, (u, v) => {
     const a = v * Math.PI * 2;
     const c = 0.5 + 0.5 * Math.cos(a);
-    const z0 = 56.7 + 9.4 * u;
-    const chord = 9.4 - 5.2 * u;
-    return [Math.sign(Math.sin(a)) * foil(c) * (chord * 0.09), 3.4 + 10.6 * u, z0 + chord * c];
+    return [Math.sign(Math.sin(a)) * foil(c) * finThick(u), FIN_Y + FIN_H * u, finLe(u) + (finTe(u) - finLe(u)) * c];
+  })), A.fin);
+  // junta del timón
+  for (const s of [-1, 1]) {
+    const pts = steps(0.12, 0.93, 12).map((u) => {
+      const c = 0.7;
+      return new THREE.Vector3(s * (foil(c) * finThick(u) + 0.01), FIN_Y + FIN_H * u, finLe(u) + (finTe(u) - finLe(u)) * c);
+    });
+    mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.025, 4)), A.line, false);
+  }
+  // escape del grupo auxiliar
+  const apu = mesh(keep(new THREE.CylinderGeometry(0.26, 0.3, 0.7, 24)), A.core);
+  apu.rotation.x = Math.PI / 2;
+  apu.position.set(0, 2.85, TAIL + 0.3);
+  // carenado del encastre: la panza se ensancha y se aplana entre las alas
+  const along = (pts) => {
+    const curve = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal');
+    return curve.getSpacedPoints(24);
+  };
+  const Y_FAIR = -1.72;
+  const hullSide = along(steps(0, 1, 14).map((k) => {
+    const y = Y_FAIR + (Y_BOTTOM - Y_FAIR) * Math.sin((k * Math.PI) / 2);
+    return [k === 1 ? 0 : halfWidth(y), y];
   }));
-  mesh(finGeo, A.fin);
-  const tipGeo = keep(grid(16, 1, (u, v) => {
-    const c = u;
-    return [(v ? 1 : -1) * foil(c) * (4.2 * 0.09), 14, 66.1 + 4.2 * c];
-  }));
-  mesh(tipGeo, A.flap);
-  // carenado entre el ala y la panza
-  const belly = mesh(keep(new THREE.SphereGeometry(1, 40, 24)), A.tail);
-  belly.scale.set(3.95, 1.5, 10.5);
-  belly.position.set(0, -2.75, 21);
+  const fairSide = along([
+    [halfWidth(Y_FAIR), Y_FAIR], [3.78, -2.15], [3.92, -2.75], [3.72, -3.45], [3, -3.93], [1.6, -4.08], [0, -4.1],
+  ]);
+  mesh(keep(grid(72, 48, (u, v) => {
+    const z = 7.6 + 34 * u;
+    const j = Math.round(Math.abs(v - 0.5) * 48);
+    const e = THREE.MathUtils.smoothstep(z, 7.6, 14.5) * (1 - THREE.MathUtils.smoothstep(z, 31, 41.6));
+    const h = hullSide[24 - j];
+    const f = fairSide[24 - j];
+    const side = v < 0.5 ? 1 : -1;
+    const k = 0.993 + 0.007 * Math.min(1, e * 6); // los extremos nacen bajo la piel
+    return [side * (h.x + (f.x - h.x) * e) * k, (h.y + (f.y - h.y) * e) * k, z];
+  })), A.tail);
 }

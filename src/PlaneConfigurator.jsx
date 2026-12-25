@@ -790,6 +790,16 @@ export default function PlaneConfigurator({ onExit }) {
       const k = 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
       const { mid, wide } = t.hull;
       const top = tall ? 0 : Math.PI / 2;
+      // el fuselaje ancho entra de frente y a su altura, recortado contra el cielo
+      if (name === 'intro' && wide) {
+        return tall ? {
+          theta: Math.PI / 2 + 1.2, phi: 1.46, radius: Math.max(75, 58 / asp), fov: FOV,
+          target: new THREE.Vector3(4, -8, mid - 16.3),
+        } : {
+          theta: Math.PI / 2 + 0.95, phi: 1.5, radius: Math.max(62, 114 / asp), fov: FOV,
+          target: new THREE.Vector3(4, -5, mid - 10.3),
+        };
+      }
       if (name === 'intro' || name === 'end') {
         return {
           theta: Math.PI / 2 + (name === 'end' ? 0.35 : 0.62), phi: name === 'end' ? 1.3 : 1.24,
@@ -1541,7 +1551,7 @@ export default function PlaneConfigurator({ onExit }) {
       t.wingZ = wing;
       t.hull = {
         wide: true, rIn, winZ0, mid: (nose + tail) / 2,
-        map: 80, hero: 112, heroTall: 240, far: 190, shadow: 43,
+        map: 80, hero: 112, heroTall: 262, far: 190, shadow: 43,
       };
     } else {
       const maxNum = displayNum(model.rows - 1);
