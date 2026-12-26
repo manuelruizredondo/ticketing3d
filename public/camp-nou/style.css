@@ -249,7 +249,7 @@ input[type=range]{width:100%;accent-color:var(--yellow);margin:14px 0 6px}
  .hint{font-size:.8rem;margin-bottom:12px}
  #viewer:not([data-mode=map]) nav{display:none}
  #viewer:not([data-mode=map]) #controls{bottom:calc(184px + env(safe-area-inset-bottom))}
- #viewer:not([data-mode=map]) #controls .toolbox{display:none}
+ #controls .toolbox{display:none}
  #strip{top:calc(69px + env(safe-area-inset-top));width:100%;gap:7px;flex-wrap:wrap}
  .choosers,.eyeheading{height:41px;justify-content:space-between;order:3;flex:0 1 98%}
  .choosers{max-width:410px}

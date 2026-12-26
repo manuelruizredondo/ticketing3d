@@ -50,6 +50,12 @@ Las tres pantallas curvas comparten un vídeo sincronizado, en bucle y sin audio
 
 El archivo se usa en la pestaña actual. Se pausa al ocultar el estadio o volver al plano abierto. Se libera al quitarlo, sustituirlo o recargar la página. No se envía al servidor ni se incorpora al HTML compartido.
 
+## Sonido ambiente
+
+`../public/camp-nou/assets/ambiente.m4a` (6,2 MB) suena en bucle desde el primer clic, porque el navegador no permite antes. El botón del altavoz lo silencia y la elección se recuerda. Se oye bajo y apagado desde el exterior, y entero en la butaca. Se detiene al cambiar de pestaña. No arranca solo si el dispositivo pide ahorrar datos, y la copia autónoma no lo lleva.
+
+La grabación original se repite cada 499,9657 segundos. El archivo contiene una vuelta (8 min 20 s) y 4 segundos más, que `src/sonido.js` funde con el principio. Si cambias el audio, ajusta `LOOP`.
+
 ## Modificar
 
 Usa Node.js 22 y npm. Desde la carpeta del proyecto ejecuta en orden los siguientes comandos.
@@ -71,6 +77,7 @@ El último paso crea el archivo autónomo `Camp-Nou.html`. Los cambios de estilo
 | `src/shell.js`, `src/barriers.js`, `src/pitch.js`, `src/materials.js` | Gradas, pasillos, barandillas, campo y materiales. |
 | `src/canopy.js`, `src/exterior.js` | Cubierta tensada, videomarcadores, terrazas, accesos y entorno esquemático. |
 | `src/screens.js` | Reproducción local, textura de vídeo compartida y encuadre. |
+| `src/sonido.js` | Ambiente en bucle, volumen según el lugar y relevo sin cortes. |
 | `src/picking.js` | Comprobación de obstáculos entre la cámara y la butaca. |
 | `src/sector.js` | Controles de la vista 3D, marcadores de fila, disponibilidad, grupos, teclado y alternativa para navegadores sin WebGL 2. |
 | `src/sun.js`, `src/sundial.js` | Reloj en hora local de Barcelona, trayectoria solar, sombras, intervalos y sugerencia de sector. |

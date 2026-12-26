@@ -4,6 +4,8 @@ const icons={
  shade:'<path d="M2 13a10 10 0 0 1 20 0H2zm10 0v7m-3 1h6M7 13c1-10 9-10 10 0M12 2v1"/>',
  dawn:'<path d="M3 18h18M5 21h14M6 15a6 6 0 0 1 12 0M12 6V1M9 4l3-3 3 3M4 8l2 2m12 0 2-2M2 15h1m18 0h1"/>',
  dusk:'<path d="M3 18h18M5 21h14M6 15a6 6 0 0 1 12 0M12 6V1M9 3l3 3 3-3M4 8l2 2m12 0 2-2M2 15h1m18 0h1"/>',
+ sound:'<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>',
+ mute:'<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="m16 9.5 5 5m0-5-5 5"/>',
  film:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/>',
  play:'<path d="m6 4 13 8-13 8z" fill="currentColor"/>',
  pause:'<path d="M7.5 5v14m9-14v14" stroke-width="4"/>',

@@ -4,6 +4,7 @@ import {sectorPlan} from './sector.js'
 import {WebGLRenderer} from 'three'
 import {Viewer} from './view.js'
 import {readNight} from './noche.js'
+import {Ambience} from './sonido.js'
 import {P} from './materials.js'
 import {icon as I} from './icons.js'
 import {areas,levels,zone,wrap,clamp,place,side,occupied,proposal,nearest,code,cost,sectors} from './layout.js'
@@ -25,6 +26,16 @@ const dial=setupSun(st,()=>{
  else if(isEye())announceSeat()
 })
 const dark=()=>st.sun.day<.5
+// La copia autónoma va sin sonido: pesaría el doble.
+const sound=window.CAMP_ASSETS?null:new Ambience('assets/ambiente.m4a',paintSound)
+const soundLabel=()=>sound.on?'Silenciar el ambiente':'Activar el sonido ambiente'
+function paintSound(){
+ const b=$('#controls [data-action=sound]')
+ if(!b)return
+ b.innerHTML=I(sound.on?'sound':'mute')
+ b.title=soundLabel();b.setAttribute('aria-label',b.title)
+ if(sound.failed)b.hidden=true
+}
 function paintSwitch(){
  const b=$('#controls [data-action=light]')
  if(!b)return
@@ -56,6 +67,7 @@ const countHTML=()=>'<div class="counter">'+ico('less','minus','Quitar una entra
 function render(){
  tip.hidden=true
  root.dataset.mode=st.mode
+ sound?.at(isEye()?'eye':st.grid?'seats':st.exterior?'outside':'map')
  dial.close()
  root.classList.toggle('inSector',st.grid)
  if(!st.grid){plan=null;floor.className='';floor.innerHTML=''}
@@ -72,7 +84,7 @@ function render(){
  }).join('')
  const switcher=(a,icon,text,sel)=>btn(a,I(icon,17)+text,sel?'on':'','aria-pressed="'+sel+'"')
  $('#lower').innerHTML=atMap()&&gl?'<div class="switch">'+switcher('3d','cube','3D',!st.flat&&!st.exterior)+switcher('2d','map','2D',st.flat)+switcher('outside','stadium','Exterior',st.exterior)+'</div>':isEye()?'<div class="switch">'+switcher('roof','stadium',st.roof?'Campo':'Cubierta',!!st.roof&&!st.display)+switcher('screens','screen','Ver pantalla',!!st.display&&!!st.screens)+'</div>':''
- $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
+ $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):'')+(sound&&!sound.failed?ico('sound',sound.on?'sound':'mute',soundLabel()):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
  pins.innerHTML='';numbers.innerHTML='';strip.innerHTML=''
  floor.hidden=gl&&!st.grid
  if(atMap())renderMap()
@@ -474,6 +486,7 @@ document.addEventListener('click',async e=>{
    st.roof=st.display=st.screens=true;view.screens(true)
    view.aimRoof(true,true);fly(810);render();break
   case 'light':dial.go(dark()?dayTime:nightTime);say(dark()?'De noche, con las luces encendidas':'De día');break
+  case 'sound':sound.toggle();say(sound.on?'Sonido ambiente activado':'Sonido ambiente silenciado');break
   case 'media':openMedia();break
   case 'videoFile':$('#videoFile').click();break
   case 'toggleVideo':view.boards.toggle();break
