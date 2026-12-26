@@ -15,7 +15,8 @@ import { readSeats } from './atlasSeats.js';
 // ============================================================================
 
 const BASE = '/a380/';
-const VERSION = '?v=2'; // cambia al regenerar el modelo: el servidor los guarda en caché una semana
+// huella del modelo (vite.config.js): el servidor lo guarda en caché una semana y sin ella se vería el antiguo
+const VERSION = `?v=${__A380__}`;
 const url = (f) => `${BASE}${f}${VERSION}`;
 const NOSE = -1;
 const TAIL = 71.5;
@@ -549,7 +550,7 @@ export async function createAtlas(canvas, { onLoad, onSeats, onHover, onPick, on
     Object.assign(look, { yaw: seat.yaw, pitch: seat.tilt, fov: wide });
     look.to = { yaw: seat.yaw, pitch: seat.tilt, fov: wide };
     renderer.toneMappingExposure = 1.02;
-    camera.near = 0.03;
+    camera.near = 0.05; // más cerca, el fondo de la cabina pierde precisión y parpadea
     offsetView();
     aim();
     lightFor(seat);
@@ -753,7 +754,11 @@ export async function createAtlas(canvas, { onLoad, onSeats, onHover, onPick, on
       for (const p of ['yaw', 'pitch', 'fov']) look[p] += (look.to[p] - look[p]) * k;
       if (Math.abs(look.to.yaw - look.yaw) + Math.abs(look.to.pitch - look.pitch) + Math.abs(look.to.fov - look.fov) * 0.01 > 0.0006) moving = true;
       aim();
-    } else if (controls.update()) moving = true; // inercia
+    } else {
+      // eligiendo asiento la cabina está abierta por arriba: desde más abajo solo se ve el suelo por detrás
+      controls.maxPolarAngle = state.booking?.cls ? 1.38 : Math.PI;
+      if (controls.update()) moving = true; // inercia
+    }
     // el plano cercano acompaña a la distancia: si no, las juntas de la chapa
     // (a 3 mm de la piel) parpadean vistas de lejos
     const near = THREE.MathUtils.clamp(controls.target.distanceTo(camera.position) * 0.06, 0.08, 9);

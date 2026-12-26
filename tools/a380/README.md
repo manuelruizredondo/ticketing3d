@@ -34,9 +34,11 @@ rm ../../public/a380/arte.json
 ```
 
 1. **Exportar**: la geometría completa, agrupada por conjunto. Asientos, ruedas y motores se guardan una vez.
-   Después, `1b_capas.py` separa 1,5 mm las superficies que coinciden, que si no parpadean al mover la cámara. Con `ver` al final, solo las enumera. Ejecútalo una vez por exportación.
+   Después, `1b_capas.py` separa 1,5 mm las superficies que coinciden, que si no parpadean al mover la cámara, también las curvas e inclinadas (hasta tres vueltas; tarda unos 6 minutos). Además lleva el remate bajo las ventanillas al grupo de la pared, para que no quede flotando al abrir la cabina. Con `ver` al final, solo las enumera. Ejecútalo una vez por exportación.
 2. **Detalle**: quita vértices repetidos sin perder forma: 17,86 millones de triángulos.
 3. **Ocluir**: oclusión ambiental por vértice. No lances otro horneado de Blender a la vez: la memoria de la GPU no da.
 4. **Ligero**: la versión que se ve de lejos y mientras llega el detalle.
 5. **Texturas**: tapicerías, maderas, moqueta, pantallas y cabeceros, dibujados desde cero por código.
 6. **Empaquetar**: tres GLB ligeros y 73 archivos de detalle, que la web pide solo cuando te acercas.
+
+La web pide cada archivo con la huella de su contenido (`__A380__`, en `vite.config.js`), así que al regenerar el modelo no hay que cambiar ninguna versión.

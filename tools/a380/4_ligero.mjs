@@ -12,7 +12,7 @@ const RULES = [
   [/^motor\.(gondola|carcasa)/, 0.002, 0.015], [/^motor\.fan/, 0.002, 0.01], [/^motor/, 0.0035, 0.018],
   [/^rueda/, 0.003, 0.015], [/^(nose|wt|bt)/, 0.003, 0.015],
   [/^seat/, 0.0045, 0.018],
-  [/^flight\.cua/, 0.007, 0.04], [/^flight/, 0.003, 0.01], [/^(main|upper)/, 0.005, 0.03], [/roof/, 0.009, 0.05], [/^hold/, 0.009, 0.05],
+  [/^flight\.cua/, 0.007, 0.04], [/^flight/, 0.003, 0.01], [/^(main|upper)/, 0.005, 0.03], [/roof/, 0.004, 0.03], [/^hold/, 0.009, 0.05],
   [/^(body|bulk)/, 0.009, 0.05], [/estructura/, 0.01, 0.05], [/^(av|cool|power|box|water)/, 0.007, 0.035], [/^(M|U)duct/, 0.009, 0.05], [/./, 0.005, 0.03],
 ];
 // objetos muy finos que gastaban triángulos sin que se notara: [nombre, error, mínimo]
