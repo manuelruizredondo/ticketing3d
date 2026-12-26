@@ -92,6 +92,22 @@ export function ledTexture(crest,dark=false){
   c.fillStyle='#fff';c.drawImage(crest,1625,4,56,56);c.fillText('FC BARCELONA',1864,34)
  })
 }
+// Vallas de ledes a pie de campo: paneles de color vivo y letra que llena el alto.
+export function boardTexture(crest){
+ return artwork(4096,128,(c,w,h)=>{
+  c.textAlign='center';c.textBaseline='middle';c.font='900 92px Arial'
+  const panel=(x,w,bg,ink,text,logo)=>{
+   c.fillStyle=bg;c.fillRect(x,0,w,h);c.fillStyle=ink
+   const n=c.measureText(text).width,a=x+(w-n-(logo?124:0))/2
+   logo?.(a+50);c.fillStyle=ink;c.fillText(text,a+(logo?124:0)+n/2,68)
+  }
+  const shield=x=>c.drawImage(crest,x-52,10,106,108)
+  panel(0,1024,'#1550e6','#ffffff','CAMP NOU',x=>spotify(c,x,64,50,'#ffffff','#1550e6'))
+  panel(1024,1024,'#d10f48','#ffffff','FC BARCELONA',shield)
+  panel(2048,1024,'#ffc91f','#0a2a86','MÉS QUE UN CLUB')
+  panel(3072,1024,'#1550e6','#ffffff','FC BARCELONA',shield)
+ })
+}
 export function glowMap(){
  return artwork(256,256,(c)=>{
   const g=c.createRadialGradient(128,128,0,128,128,128)

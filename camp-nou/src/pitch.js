@@ -1,4 +1,4 @@
-import {artwork,batch,billboard} from './materials.js'
+import {artwork,batch,billboard,boardTexture} from './materials.js'
 import {TAU,clamp} from './layout.js'
 import * as T from 'three'
 
@@ -53,14 +53,14 @@ function grass(){
   }
  })
 }
-export function pitch(parent,ad){
+export function pitch(parent,crest){
  const field=billboard(parent,grass(),0,.012,0,120,80)
  // Con cuadrícula, para que recoja la luz horneada de la noche.
  field.geometry=new T.PlaneGeometry(120,80,60,40)
  field.material.userData.kind='grass'
  field.rotation.x=-Math.PI/2
  field.material.polygonOffset=true;field.material.polygonOffsetUnits=-1;field.material.polygonOffsetFactor=-.25
- const b=batch(parent),lights=batch(parent,ad)
+ const b=batch(parent),lights=batch(parent,boardTexture(crest),'led')
  b.box(0,-.77,0,129,.42,89,'#152237')
  b.box(0,-.53,0,121,.09,81,'#193d2d')
  for(let j of [-1,1]){
@@ -98,7 +98,7 @@ export function pitch(parent,ad){
   for(let k of [-1,1]){
    let a=[j*53.5,.04,k*39.34],d=[j*60,.04,k*34]
    if(j===k)[a,d]=[d,a]
-   lights.quad(a,d,[d[0],.96,d[2]],[a[0],.96,a[2]],'#153064')
+   lights.quad(a,d,[d[0],.96,d[2]],[a[0],.96,a[2]],'white',.125,0,.32,1)
   }
  }
  b.finish();lights.finish()

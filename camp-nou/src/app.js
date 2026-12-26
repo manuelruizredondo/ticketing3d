@@ -1,3 +1,4 @@
+import {asset} from './assets.js'
 import {barcelonaNow,solarDay,exposure,dayShare} from './sun.js'
 import {setupSun,seatLight,momentLabel} from './sundial.js'
 import {sectorPlan} from './sector.js'
@@ -28,7 +29,7 @@ const dial=setupSun(st,()=>{
 })
 const dark=()=>st.sun.day<.5
 // La copia autónoma va sin sonido: pesaría el doble.
-const sound=window.CAMP_ASSETS?null:new Ambience('assets/ambiente.m4a',paintSound)
+const sound=window.CAMP_ASSETS?null:new Ambience(asset('ambiente.m4a'),paintSound)
 const soundLabel=()=>sound.on?'Silenciar el ambiente':'Activar el sonido ambiente'
 function paintSound(){
  const b=$('#controls [data-action=sound]')
@@ -155,7 +156,7 @@ async function load(){
  const crest=$('#crest');await crest.decode().catch(()=>{})
  try{
   renderer=new WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
-  const pixels=await readNight(window.CAMP_ASSETS?.noche||'assets/noche.webp').catch(e=>{console.warn(e);return null})
+  const pixels=await readNight(asset('noche.webp')).catch(e=>{console.warn(e);return null})
   view=new Viewer(canvas,crest,st,project,renderer,pixels)
  }catch(err){console.error(err);gl=false;canvas.hidden=true;st.flat=true}
  render()
@@ -307,7 +308,7 @@ function zoom(f,smooth=true,x,y){
  else view.closeZoom=clamp(view.closeZoom*f,.68,1.8)
  clearHover();fly(smooth?240:0)
 }
-const image=k=>window.CAMP_ASSETS?.[k]||'assets/'+k+'.webp'
+const image=k=>asset(k+'.webp')
 const photos=[
  ['campo','Interior del estadio'],['fachada','Fachada principal'],['grada','Primera grada'],['aerea','Vista aérea'],['seccion','Sección de las gradas'],['gol','Exterior del gol'],['acceso','Acceso al estadio']
 ]

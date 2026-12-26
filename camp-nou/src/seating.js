@@ -277,6 +277,10 @@ export class Seating{
   this.steel=part(shape.metal,plastic({color:'#9a9ba1',metalness:.55,roughness:.44},'metal'))
   this.arms=part(shape.movil,this.steel.material)
   this.arms.instanceMatrix=this.pans.instanceMatrix
+  // Los mismos asientos siempre plegados, solo para señalar: si se señalara el
+  // que se mueve, al abrirse escaparía del puntero y se cerraría sin parar.
+  this.rest=new T.InstancedMesh(this.pans.geometry,shell,most)
+  this.open=new T.Mesh(this.pans.geometry,shell);this.open.matrixAutoUpdate=false
   this.seats.setColorAt(0,orig)
   this.pans.instanceColor=this.seats.instanceColor
   this.plates=plaques()
@@ -309,8 +313,13 @@ export class Seating{
   let best=Infinity,seat=null
   const limit=ray.far
   if(this.detail.visible){
-   const hit=ray.intersectObjects([this.seats,this.pans],false)[0]
+   const hit=ray.intersectObjects([this.seats,this.rest],false)[0]
    if(hit){best=hit.distance;seat=this.pickables[hit.instanceId]}
+   // Las elegidas siguen abiertas, y la señalada no se suelta mientras se la toque.
+   for(const p of this.pickables)if(p.chosen||p===this.held&&p.ajar){
+    const d=this.touch(ray,p)
+    if(d<best||p===this.held&&d<best+.02){best=d;seat=p}
+   }
   }
   if(!sectorOnly)for(const {mesh,l,s,start} of this.groups.values()){
    const sphere=mesh.boundingSphere
@@ -323,8 +332,14 @@ export class Seating{
    seat={l,s,r,c,busy:occupied(l,s,r,c)}
   }
   ray.far=limit
+  this.held=this.pickables.includes(seat)?seat:null
   if(!seat)return null
   return {...seat,distance:best}
+ }
+ // Distancia a la que el rayo toca el asiento abierto de una butaca.
+ touch(ray,p){
+  this.open.matrixWorld.multiplyMatrices(p.base,folding(0))
+  return ray.intersectObject(this.open,false)[0]?.distance??Infinity
  }
  clearMark(){
   if(!this.marked)return
@@ -369,6 +384,7 @@ export class Seating{
   const focus=place(l,s,1,1)
   this.key.position.set(-focus.nx*20,13,-focus.nz*20)
   this.pickables.length=0
+  this.held=null
   let k=0
   for(let r=1;r<=layout[l][s].rows;r++)for(let c=1;c<=layout[l][s].cols;c++){
    if(portal(l,s,r,c))continue
@@ -381,6 +397,7 @@ export class Seating{
    p.base=mat.clone()
    for(let i=0;i<3;i++)for(let j=0;j<3;j++)this.near[i][k*3+j]=this.light[i][(start+k)*3+j]
    this.pans.setMatrixAt(k,turned.multiplyMatrices(p.base,folding(1).clone()))
+   this.rest.setMatrixAt(k,turned)
    this.seats.setMatrixAt(k,mat);this.steel.setMatrixAt(k,mat);this.contact.setMatrixAt(k,mat);this.plates.setMatrixAt(k,mat)
    this.numbers.setMatrixAt(k,mat)
    p.original.toArray(this.previewColors,k*3)
@@ -390,7 +407,7 @@ export class Seating{
   }
   this.plates.geometry.attributes.cell.needsUpdate=true
   for(const m of [this.seats,this.pans,this.steel,this.arms])for(const n of ['luzArriba','luzFrente','luzDetras'])m.geometry.attributes[n].needsUpdate=true
-  for(const a of [this.seats,this.pans,this.steel,this.arms,this.contact,this.plates,this.numbers]){
+  for(const a of [this.seats,this.pans,this.steel,this.arms,this.contact,this.plates,this.numbers,this.rest]){
    a.count=k;a.instanceMatrix.needsUpdate=true;a.boundingSphere=null
   }
  }
@@ -442,7 +459,10 @@ export class Seating{
   this.pickables.forEach((p,i)=>{
    const c=p.l===2||p.l===4?blue:red
    const active=p.r===row
-   p.goal=active&&!p.busy&&selected.includes(p.c)||over&&over.ready&&p.r===over.r&&hover.includes(p.c)?0:1
+   p.chosen=active&&!p.busy&&selected.includes(p.c)
+   p.goal=p.chosen||over&&over.ready&&p.r===over.r&&hover.includes(p.c)?0:1
+   if(!p.goal)p.ajar=true
+   else if(p.fold===1&&p!==this.held)p.ajar=false
    let preview=active&&selected.includes(p.c)?gold:p.color??p.original
    let v=pov?p.original:p.busy?blocked:active&&hover.includes(p.c)?lit:active&&selected.includes(p.c)?gold:c
    if(over&&p.r===over.r&&p.s===over.s&&p.l===over.l){

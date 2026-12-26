@@ -42,7 +42,7 @@ function concourse(wall,glow,ring){
 export function structure(scene,crest){
  const wall=batch(scene,null,'concrete'),ads=ledTexture(crest),ribbon=batch(scene,ads,'led'),halo=batch(scene,ads,'ring'),mono=ledTexture(crest,true)
  const glow=batch(scene,null,'glow')
- pitch(scene,ads)
+ pitch(scene,crest)
  const desk=batch(scene,mono,'led')
  const ring=(d,y,d2,y2,c,op)=>wall.band(d,y,d2,y2,c,op)
  ring(-.04,-.3,1,.65,'#09162e')

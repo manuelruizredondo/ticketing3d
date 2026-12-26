@@ -1,3 +1,4 @@
+import {asset as url} from './assets.js'
 import * as T from 'three'
 import {rings,lips} from './sun.js'
 import {scale} from './noche.js'
@@ -147,7 +148,7 @@ const chairHighlights=`
 `
 const loader=new T.TextureLoader()
 function asset(name,repeat=true){
- const t=loader.load(window.CAMP_ASSETS?.[name]||'assets/'+name+'.webp',()=>asset.ready?.())
+ const t=loader.load(url(name+'.webp'),()=>asset.ready?.())
  if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping
  else t.wrapS=T.RepeatWrapping
  t.anisotropy=8
@@ -205,7 +206,7 @@ export function daylight(roots,draw){
      #endif
     #endif
    `)
-   const night=kind==='ring'?'vec3 night=vec3(1.75,1.62,1.95);':kind==='led'?'vec3 night=outgoingLight*1.05;':kind==='glow'?'vec3 night=outgoingLight*1.15;':chair?'vec3 night=vec3(0.);'+chairNight:''
+   const night=kind==='ring'?'vec3 night=vec3(1.75,1.62,1.95);':kind==='led'?'vec3 night=outgoingLight*1.3;':kind==='glow'?'vec3 night=outgoingLight*1.15;':chair?'vec3 night=vec3(0.);'+chairNight:''
    // De día, el anillo muestra los rótulos; de noche se funde a blanco.
    const ring=kind==='ring'?'night=mix(night,outgoingLight*2.,uSolar.z);':''
    shader.fragmentShader=head+'uniform float uContext;\n#ifdef CAMP_SEAT\nvarying vec3 campUp,campFront,campBehind,campBack;\n#endif\n'+volume+nightHead+shader.fragmentShader.replace('#include <opaque_fragment>',
@@ -240,7 +241,7 @@ vec3 starLayer(vec3 dir,float cells,float share,float px,float seed){
 }
 `
 export function sky(scene,light,ready){
- const texture=new T.TextureLoader().load(window.CAMP_ASSETS?.cielo||'assets/cielo.webp',ready)
+ const texture=new T.TextureLoader().load(url('cielo.webp'),ready)
  texture.colorSpace=T.SRGBColorSpace
  const sphere=new T.Mesh(new T.SphereGeometry(1100,80,48),new T.MeshBasicMaterial({map:texture,side:T.BackSide,depthWrite:false,fog:false}))
  sphere.material.onBeforeCompile=shader=>{

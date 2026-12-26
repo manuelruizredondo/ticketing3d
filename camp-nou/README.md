@@ -131,3 +131,9 @@ Para usar un inventario real habría que importar la geometría y los identifica
 - [Recreación 3D de Eduardo Barea](https://www.youtube.com/watch?v=OSKZYQCWcEw) y renders proporcionados como guía visual. Las dimensiones del estadio y la anchura del escudo son estimaciones visuales.
 - [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) de Poly Haven, bajo CC0. El cielo está integrado en la copia autónoma.
 - Three.js y DM Sans con sus licencias en `../public/camp-nou/assets`.
+
+## Recursos y caché
+
+El servidor guarda `public/camp-nou/assets` una semana en el navegador. `npm run campnou:build` añade a cada
+ruta la huella de su contenido (`src/assets.js`), así que después de cambiar un recurso hay que volver a compilar.
+Sin la huella, el estadio nuevo se pintaba con la luz de noche antigua y la cubierta salía a manchas.

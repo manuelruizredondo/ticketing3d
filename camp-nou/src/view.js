@@ -8,6 +8,7 @@ import {glowMap} from './materials.js'
 import {exterior,plaza,cutaway} from './exterior.js'
 import {structure} from './shell.js'
 import {occlusion} from './picking.js'
+import {asset} from './assets.js'
 import {Seating} from './seating.js'
 import {Night} from './noche.js'
 import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js'
@@ -29,7 +30,9 @@ export class Viewer{
   this.scene.add(bowl,this.roof,this.ground)
   const solid=structure(bowl,crest)
   this.blocked=occlusion(solid)
-  this.banners=[...new Set(solid.map(m=>m.material.map).filter(Boolean))]
+  const banners=new Set()
+  bowl.traverse(o=>{if(/^(led|ring)$/.test(o.material?.userData.kind))banners.add(o.material.map)})
+  this.banners=[...banners]
   this.boards=canopy(this.roof,lights,crest)
   const night=pixels&&new Night(pixels)
   if(night){
@@ -41,7 +44,7 @@ export class Viewer{
   this.amount=daylight([bowl,this.roof],()=>this.draw())
   this.boards.draw=()=>this.draw()
   this.screens=on=>this.boards.enable(on)
-  if(!reduced.matches&&!navigator.connection?.saveData)this.boards.club=window.CAMP_ASSETS?.intro||'assets/intro.mp4'
+  if(!reduced.matches&&!navigator.connection?.saveData)this.boards.club=asset('intro.mp4')
   this.screens(state.screens)
   this.facade=exterior(this.scene,lights,crest)
   this.cap=cutaway(this.scene,lights)
