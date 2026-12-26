@@ -37,7 +37,9 @@ def walk(c, path):
 walk(bpy.context.scene.collection, [])
 
 # ---- materiales → paleta ------------------------------------------------------
-KEEP_IMG = re.compile(r'twill|First wool|jacquard|business wool|antimacassar|IFE|veneer|Wool|Lightboxes|Monitor|braid|loom|FD · (lcd|fcu)')
+KEEP_IMG = re.compile(r'twill|First wool|jacquard|business wool|antimacassar|IFE|veneer|Wool|Lightboxes|Monitor|braid|loom|FD · (lcd|fcu)|Safety|Recline')
+# materiales con dibujo propio: se exportan sus coordenadas y el dibujo se hace en 5_texturas.py
+ART = re.compile(r'antimacassar|IFE|Safety|Recline|Cabin • Monitor|FD · lcd')
 RECOLOR = {
     'Airframe • Deep navy': 'f2f4f6', 'Airframe • Blue access panel': 'e8ebee',
 }
@@ -54,7 +56,7 @@ def material(m):
         i = len(pal)
         pal.append(dict(n=m.name, c=[round(v, 4) for v in c], r=round(float(bs.inputs['Roughness'].default_value), 3),
             m=round(float(bs.inputs['Metallic'].default_value), 3),
-            e=round(float(bs.inputs['Emission Strength'].default_value), 2), g=int(glass)))
+            e=round(float(bs.inputs['Emission Strength'].default_value), 2), g=int(glass), a=int(bool(img) and bool(ART.search(m.name)))))
     pid[m.name] = i
     return i
 
@@ -110,7 +112,10 @@ for o in bpy.data.objects:
         put('?'+kind+'?'+path[-1], o, o.matrix_world)
         continue
     code = separation.classify(dict(path=path, name=o.name))
-    put(code+'.'+sub(path, o.name, code), o, o.matrix_world)
+    kind = sub(path, o.name, code)
+    if 'Expansion joints between liners' in o.name: code, kind = 'trim'+o.name[1], 'todo' # ML, UR…: van con los paneles de su pared
+    if 'Attachment clips' in o.name: code, kind = 'stairs', 'fijaciones'
+    put(code+'.'+kind, o, o.matrix_world)
 
 for part in ('gondola', 'fan', 'carcasa', 'accesorios', 'nucleo'):
     for k in range(1, 5):
@@ -143,6 +148,11 @@ for key in sorted(groups):
         lt = np.empty(nt*3, 'i4'); me.loop_triangles.foreach_get('loops', lt)
         vi = np.empty(nt*3, 'i4'); me.loop_triangles.foreach_get('vertices', vi)
         mi = np.empty(nt, 'i4'); me.loop_triangles.foreach_get('material_index', mi)
+        # el emblema retroiluminado de los mamparos no se exporta
+        crane = [k for k, m in enumerate(me.materials) if m and 'crane' in m.name.lower()]
+        if crane:
+            keep = ~np.isin(mi, crane); lt = lt.reshape(-1, 3)[keep].ravel(); vi = vi.reshape(-1, 3)[keep].ravel(); mi = mi[keep]; nt = len(mi)
+            if not nt: continue
         co = np.empty(len(me.vertices)*3, 'f4'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
         cn = np.empty(len(me.loops)*3, 'f4'); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
         R = np.array(M); L = R[:3, :3]; NM = np.linalg.inv(L).T
@@ -156,13 +166,19 @@ for key in sorted(groups):
         loops = lt.reshape(-1, 3)[ok].ravel(); verts = tri[ok].ravel(); ms = np.repeat(mat[ok], 3)
         nq = np.round((cn[loops]+1)*100).astype('i8')
         # suelda por posición+normal+material (las posiciones repetidas también)
+        uvs = np.zeros((len(loops), 2), 'f4'); art = np.array([p['a'] for p in pal], bool)[ms]
+        if art.any() and me.uv_layers:
+            uv = np.empty(len(me.loops)*2, 'f4'); me.uv_layers.active.data.foreach_get('uv', uv)
+            uvs[art] = uv.reshape(-1, 2)[loops][art]
         pq = np.round((co[verts]-co.min(0))*20000).astype('i8')
         k1 = pq[:, 0]*(1 << 42)+pq[:, 1]*(1 << 21)+pq[:, 2]
         k2 = nq[:, 0]*(1 << 36)+nq[:, 1]*(1 << 28)+nq[:, 2]*(1 << 20)+ms
-        k = np.empty(len(k1), dtype=[('a', 'i8'), ('b', 'i8')]); k['a'] = k1; k['b'] = k2
+        uq = np.round(uvs*16384).astype('i8')
+        k = np.empty(len(k1), dtype=[('a', 'i8'), ('b', 'i8'), ('c', 'i8')]); k['a'] = k1; k['b'] = k2; k['c'] = uq[:, 0]*(1 << 24)+uq[:, 1]
         _, first, inv = np.unique(k, return_index=True, return_inverse=True)
         if np.linalg.det(L) < 0: inv = inv.reshape(-1, 3)[:, ::-1].ravel()
-        index.append(dict(g=key, n=o.name, v=len(first), i=len(inv),
+        extra = dict(u=write(uvs[first])) if art.any() else {}
+        index.append(dict(extra, g=key, n=o.name, v=len(first), i=len(inv),
             p=write(co[verts][first].astype('f4')), q=write(cn[loops][first].astype('f4')),
             m=write(ms[first].astype('u4')), x=write(inv.astype('u4'))))
         total += len(inv)//3

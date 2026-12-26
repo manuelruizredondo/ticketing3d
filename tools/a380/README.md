@@ -1,4 +1,4 @@
-# Modelo del «A380 por dentro»
+# Modelo del A380
 
 `public/a380` se genera con el código de [A380 Atlas](https://github.com/Christian-Schoenlein/a380-atlas),
 de Christian Schönlein, bajo licencia MIT (copia en `public/a380/LICENSE.txt`).
@@ -24,12 +24,17 @@ Desde `tools/a380` (`npm install` la primera vez):
 
 ```bash
 blender -b --factory-startup --python-exit-code 1 -P 1_exportar.py -- /tmp/atlas /tmp/a380
-node 2_reducir.mjs /tmp/a380
-for k in 0 1 2; do blender -b --factory-startup -P 3_ocluir.py -- /tmp/a380 $k/3 & done; wait
-node 4_empaquetar.mjs /tmp/a380 ../../public/a380
+node 2_detalle.mjs /tmp/a380
+for k in 0 1 2; do blender -b --factory-startup --python-exit-code 1 -P 3_ocluir.py -- /tmp/a380 $k/3 & done; wait
+node 4_ligero.mjs /tmp/a380
+node 5_texturas.mjs ../../public/a380
+node 6_empaquetar.mjs /tmp/a380 ../../public/a380
+rm ../../public/a380/arte.json
 ```
 
-1. **Exportar**: 19,4 millones de triángulos, agrupados por conjunto. Asientos, ruedas y motores se guardan una vez.
-2. **Reducir**: 2,6 millones, con el error máximo por tipo de pieza en `RULES`.
-3. **Ocluir**: oclusión ambiental por vértice.
-4. **Empaquetar**: tres GLB comprimidos. La V de la textura guarda la oclusión y la U, el color en la paleta.
+1. **Exportar**: la geometría completa, agrupada por conjunto. Asientos, ruedas y motores se guardan una vez.
+2. **Detalle**: quita vértices repetidos sin perder forma: 17,86 millones de triángulos.
+3. **Ocluir**: oclusión ambiental por vértice. No lances otro horneado de Blender a la vez: la memoria de la GPU no da.
+4. **Ligero**: la versión que se ve de lejos y mientras llega el detalle.
+5. **Texturas**: tapicerías, maderas, moqueta, pantallas y cabeceros, dibujados desde cero por código.
+6. **Empaquetar**: tres GLB ligeros y 73 archivos de detalle, que la web pide solo cuando te acercas.

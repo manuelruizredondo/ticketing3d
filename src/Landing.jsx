@@ -28,12 +28,12 @@ const SPACES = [
   {
     route: 'a380',
     nav: 'A380',
-    title: 'A380 por dentro',
+    title: 'Airbus A380',
     img: '/portada/a380.webp',
     size: [1200, 768],
-    alt: 'Airbus A380 con el costado abierto: se ven las dos cubiertas, la bodega y la estructura',
-    text: 'El avión más grande de pasajeros, pieza a pieza. Abre el costado, sepáralo en conjuntos y descubre qué hace cada parte, del radar a la cola.',
-    cta: 'Desmontar el avión',
+    alt: 'Vista desde un asiento de First en el A380, con la pantalla, la mesa y las ventanillas',
+    text: 'Cuatro clases en dos cubiertas. Elige tu butaca, siéntate y mira qué se ve antes de reservar. También puedes abrir el avión pieza a pieza.',
+    cta: 'Elegir asiento',
   },
   {
     route: 'estadio',
@@ -41,8 +41,8 @@ const SPACES = [
     title: 'Spotify Camp Nou',
     img: '/portada/estadio.webp',
     size: [1200, 768],
-    alt: 'Maqueta 3D del Spotify Camp Nou con las gradas y el campo',
-    text: 'El estadio reformado, con 240 sectores. Mira el campo desde tu butaca y consulta si te dará el sol según el día y la hora.',
+    alt: 'Spotify Camp Nou de noche visto desde una butaca, con el anillo de luz y las gradas rojas',
+    text: 'El estadio reformado, con 240 sectores. De noche con sus luces o de día: mira el campo desde tu butaca y consulta si te dará el sol.',
     cta: 'Entrar en el estadio',
   },
 ];
