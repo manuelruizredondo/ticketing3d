@@ -6,6 +6,7 @@ import {sectorPlan} from './sector.js'
 import {WebGLRenderer} from 'three'
 import {Viewer} from './view.js'
 import {readNight} from './noche.js'
+import {outdoors} from './exterior.js'
 import {Ambience} from './sonido.js'
 import {P} from './materials.js'
 import {icon as I} from './icons.js'
@@ -89,6 +90,7 @@ function render(){
  canvas.inert=!!tour
  canvas.setAttribute('aria-label',st.grid?'Butacas 3D del sector '+code(st.l,st.s)+'. Usa las flechas y pulsa Intro para sentarte.':venue.model+'. Usa las flechas para girar y las teclas más y menos para ampliar.')
  root.classList.toggle('outside',st.exterior&&atMap())
+ root.classList.toggle('model',!!view?.outside?.shell&&atMap())
  $('[data-action=tour]').hidden=!gl||!atMap()
  $('[data-action=media]').hidden=!gl
  $('[data-action=media]').classList.toggle('hasVideo',!!view?.boards.video?.own)
@@ -187,8 +189,11 @@ async function load(){
  const crest=$('#crest');await crest.decode().catch(()=>{})
  try{
   renderer=new WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
+  outdoors.fetch()
   const pixels=await readNight(asset('noche.webp')).catch(e=>{console.warn(e);return null})
   view=new Viewer(canvas,crest,st,project,renderer,pixels)
+  await view.outside?.house().catch(e=>console.warn(e))
+  view.settle()
  }catch(err){console.error(err);gl=false;canvas.hidden=true;st.flat=true}
  if(gl)openLink()
  render()
@@ -726,7 +731,7 @@ canvas.onpointermove=e=>{
  if(atMap()){
   if(st.flat)return
   view.yaw=drag.a-dx*.006
-  view.pitch=clamp(drag.b+dy*.004,st.exterior?-.08:.49,1.52)
+  view.pitch=clamp(drag.b+dy*.004,st.exterior?-.08:venue.view.lowest??.49,1.52)
  }else if(st.grid){
   view.dragSection(drag.section,dx,dy)
  }else if(isEye()){
@@ -772,7 +777,7 @@ document.addEventListener('keydown',e=>{
  if(k==='-')zoom(1/1.15)
  if(!k.startsWith('Arrow'))return
  const dx=k==='ArrowRight'?1:k==='ArrowLeft'?-1:0,dy=k==='ArrowUp'?1:k==='ArrowDown'?-1:0
- if(atMap()&&!st.flat){clearHover();view.yaw+=dx*.13;view.pitch=clamp(view.pitch+dy*.08,st.exterior?-.08:.49,1.52)}
+ if(atMap()&&!st.flat){clearHover();view.yaw+=dx*.13;view.pitch=clamp(view.pitch+dy*.08,st.exterior?-.08:venue.view.lowest??.49,1.52)}
  if(isEye()){clearHover();view.pan-=dx*.13;view.tilt=clamp(view.tilt+dy*.065,-.67,1.58)}
  fly(170)
 })

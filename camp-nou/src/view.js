@@ -99,14 +99,14 @@ export class Viewer{
    this.settle()
   }
  }
- defaultPitch(){return this.el.clientWidth/this.el.clientHeight>1.45?.68:.748}
+ defaultPitch(){return this.el.clientWidth/this.el.clientHeight>1.45?seen.pitch??.68:.748}
  size(){
   this.w=this.el.clientWidth;this.h=this.el.clientHeight
   this.r.setPixelRatio(Math.min(window.devicePixelRatio||1,this.w>1800?1.25:this.w>720?1.5:2))
   this.r.setSize(this.w,this.h,false)
   if(this.composer){this.composer.setPixelRatio(this.r.getPixelRatio());this.composer.setSize(this.w,this.h)}
   this.camera.aspect=this.w/this.h
-  if([.68,.748].includes(this.pitch))this.pitch=this.defaultPitch()
+  if([seen.pitch??.68,.748].includes(this.pitch))this.pitch=this.defaultPitch()
   this.mobile=this.w<=720
   this.cancel();this.el.parentElement.classList.remove('flying');if(this.state.mode==='map')this.chairs.setDetail();this.update(0)
  }
@@ -246,7 +246,7 @@ export class Viewer{
   this.facade.material.color.copy(this.facadeTint).multiplyScalar(this.cap.visible?.62:1)
   this.ground.visible=outer
   if(!this.outside)return
-  this.outside.show(outer);this.bowl.visible=!outer
+  this.outside.show(outer,!outer&&!covered);this.bowl.visible=!outer
   if(outer)this.roof.visible=this.cap.visible=false
  }
  settle(){

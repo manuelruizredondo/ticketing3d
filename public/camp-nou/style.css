@@ -345,6 +345,7 @@ input[type=range]{width:100%;accent-color:var(--yellow);margin:14px 0 6px}
 #viewer:is(.outside,[data-mode=eye]) header{background:linear-gradient(#040918ed,#070a1d9e 49%,transparent)}
 @media(max-width:720px){#viewer.outside header{background:linear-gradient(#040918ed,#070a1dc7 72%,transparent);padding-bottom:78px}}
 #viewer.outside .hint{width:max-content;margin:0 auto 13px;color:white;background:#070e21c9;backdrop-filter:blur(12px);padding:9px 16px;border-radius:20px;gap:11px}
+@media(min-width:721px){#viewer.model .hint{width:max-content;margin:0 auto 13px;color:white;background:#070e21c9;backdrop-filter:blur(12px);padding:9px 16px;border-radius:20px;gap:11px}}
 .dock.facadebar{padding:10px;gap:8px}
 #viewer:is(.outside,[data-mode=eye]) .switch{background:#080e21ea}
 #viewer:is(.outside,[data-mode=eye]) .switch button:not(.on){color:#e3e7f6}

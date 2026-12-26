@@ -12,10 +12,10 @@ export default {
  tour:{exterior:false,yaw:-2.75,pitch:.62,zoom:1.05,turn:1.5,rise:.1,out:.12,label:'El abanico de Gol Sud y el anfiteatro',sector:'114',row:10,screens:'Marcador central'},
  pins:{center:8,d:12,y:7,tribune:[12,7],edge:[29,20],edges:{1:[43,22]}},
  view:{
-  // Vértices del contorno: abanico al sur, bandas y anfiteatro al norte.
-  rim:[[52.5,22,45.9],[61.4,22,36.4],[68.9,22,18.5],[25,16,45.9],[-27,20,43.2],[-39,20,38],[-49,20,28],[-54.4,20,15.5]].flatMap(([x,y,z])=>[[x,y,z],[x,y,-z],[x,0,z],[x,0,-z]]),
+  // Contorno de la fachada en la maqueta, que es lo que debe caber en pantalla.
+  rim:[[80,22,26],[76,22,41],[62,22,51],[-46,22,46],[-60,22,38],[-66,22,24]].flatMap(([x,y,z])=>[[x,y,z],[x,y,-z],[x,8.6,z],[x,8.6,-z]]),
   // `head`: alto que ocupa el selector de evento sobre la maqueta.
-  aim:8,far:290,head:46,yaw:-2.52,flat:720,
+  aim:8,far:290,head:58,yaw:.7,pitch:.5,lowest:.3,flat:720,
   screens:[[0,13.8,4.3],[4.3,13.8,0],[0,13.8,-4.3],[-4.3,13.8,0]],roof:29,screenZoom:2.3,central:true,
   preview:{from:[0,9.5,24],to:[0,13.4,0],size:[.14,.19,.07]},
   board:{ratio:6.6/3.8,strip:0},

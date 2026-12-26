@@ -29,3 +29,5 @@ No es un anillo: en Gol Sud hay un abanico de 23 filas que no existe en el resto
 Toda es artificial y está horneada en Blender: `blender/generar.sh <carpeta>`. Se guarda por vértice y en orden, así que hay que repetirlo si cambian `layout.js`, `shell.js`, `canopy.js`, `pitch.js` o `barriers.js`. Con `3_luz.py -- <carpeta> foto` salen vistas de comprobación, incluidas las dos aéreas con la misma cámara que las imágenes del proyecto.
 
 El exterior (`src/fachada.js`, la geometría; `src/fuera.js`, los materiales) lleva dos luces horneadas, de día y al anochecer. Si cambia la geometría hay que ejecutar `blender/exterior.sh <carpeta>`; una prueba avisa si no coincide. Se carga al pulsar «Exterior» por primera vez.
+
+En la vista 3D el edificio rodea la grada con la cubierta abierta (`house()` y `apron()` en `src/fuera.js`). Usa la misma geometría y la misma luz, pero la fachada mide un 70 % de su alto para no tapar las primeras filas. La ciudad solo se construye al pulsar «Exterior».

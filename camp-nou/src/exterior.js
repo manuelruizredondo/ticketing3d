@@ -283,6 +283,7 @@ export function plaza(group){
 }
 
 export const outdoors=()=>null
+outdoors.fetch=()=>{}
 export function cutaway(scene,lights){
  const group=new T.Group();scene.add(group)
  const edge=batch(group)
