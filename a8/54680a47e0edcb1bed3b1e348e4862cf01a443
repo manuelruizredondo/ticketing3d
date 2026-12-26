@@ -1,0 +1,37 @@
+camp-nou/palau/src/escenas.js
+  s_fda1e70b0d1170::t_c5ffc32cf9e1a8 235-236,238
+camp-nou/palau/src/luzpista.js
+  s_fda1e70b0d1170::t_fbc75f8d4878d4 62
+camp-nou/src/aire.js
+  s_fda1e70b0d1170::t_56cae4fa3ae17f 66
+camp-nou/src/luz.js
+  s_fda1e70b0d1170::t_a56f15eb936674 47
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_e64ef8f3552e1f 356-358
+public/palau/selector.js
+  s_3c1217d103dc07::t_80d91076a330fa 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "a854680a47e0edcb1bed3b1e348e4862cf01a443",
+  "prompts": {},
+  "sessions": {
+    "s_3c1217d103dc07": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f746feef-6ad0-4a11-831a-95b320db6d4a",
+        "model": "unknown"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    },
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
