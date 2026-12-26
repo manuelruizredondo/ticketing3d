@@ -1,0 +1,23 @@
+camp-nou/src/grupos.js
+  s_fda1e70b0d1170::t_e9be47eefc92b7 1-46
+camp-nou/src/layout.js
+  s_fda1e70b0d1170::t_59e0019ca5062a 204-206
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_0cca4db0da2eef 6,46-49,300,320-326
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "afd2a13d6c90e06ac6469c09a98d11c51f2f7310",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
