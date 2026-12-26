@@ -1,6 +1,6 @@
 // Palau Blaugrana: nombre, textos, encuadres y extras.
 export default {
- name:'Palau Blaugrana',file:'Palau-Blaugrana',inside:'Interior del Palau',
+ name:'Palau Blaugrana',route:'palau',file:'Palau-Blaugrana',inside:'Interior del Palau',
  noun:'Palau',model:'Palau 3D interactivo',ground:'parqué',turf:'PISTA',look:'Pista',
  sun:false,outside:false,video:'',videoName:'',
  photos:[['pista','La pista desde la grada inferior'],['lateral','Los palcos y el anfiteatro'],['alto','Desde lo alto del abanico de Gol Sud'],['parque','A pie de pista']],

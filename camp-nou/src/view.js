@@ -13,6 +13,7 @@ import {occlusion} from './picking.js'
 import {asset} from './assets.js'
 import {Seating} from './seating.js'
 import {Night} from './noche.js'
+import {Crowd} from './gente.js'
 import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
 import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
@@ -46,6 +47,7 @@ export class Viewer{
   }
   this.roof.traverse(o=>{o.userData.roof=true})
   this.chairs=new Seating(bowl,crest,night)
+  this.crowd=new Crowd(bowl,this.chairs,renderer,!!night,seen.crowd)
   this.amount=daylight([bowl,this.roof],()=>this.draw())
   // Humo muy leve sobre el terreno y polvo en el aire.
   this.air=air(this.scene,{time:this.amount.time,solar:this.amount.params},seen.air)
@@ -75,7 +77,7 @@ export class Viewer{
   // crea los programas, texturas y buffers de detalle antes del primer clic.
   const r=this.r
   this.roof.visible=true
-  this.chairs.detail.visible=true
+  this.chairs.detail.visible=this.crowd.group.visible=true
   // La explanada también se crea aquí. Hacerlo al pulsar «Exterior»
   // congelaba la imagen unos 300 ms.
   plaza(this.ground)
@@ -88,7 +90,7 @@ export class Viewer{
   try{r.render(this.scene,this.camera)}
   finally{
    r.setScissorTest(false)
-   this.chairs.detail.visible=false
+   this.chairs.detail.visible=this.crowd.group.visible=false
    for(const o of ground)o.frustumCulled=true
    this.settle()
   }
@@ -220,7 +222,9 @@ export class Viewer{
  }
  apply(v){
   const c=this.camera
-  c.near=Math.max(.065,(v.p.y-80)*.14);c.position.copy(v.p);c.quaternion.copy(v.q);c.fov=v.fov
+  // Desde la butaca no hay nada a menos de un palmo. Alejar el plano cercano da
+  // más precisión de profundidad y evita que las capas finas parpadeen de lejos.
+  c.near=Math.max(this.state.mode==='eye'&&!this.anim?.kind?.match(/sit|plan/)?.22:.065,(v.p.y-80)*.14);c.position.copy(v.p);c.quaternion.copy(v.q);c.fov=v.fov
   c.setViewOffset(this.w,this.h,-v.dx,-v.dy,this.w,this.h)
   c.updateMatrixWorld()
   this.current=v
@@ -324,6 +328,16 @@ export class Viewer{
   const goal=this.state.mode==='eye'&&!this.preview?1:0,dt=Math.min(50,t-(this.breath??t))
   this.breath=t
   this.airy=!goal&&!this.anim||reduced.matches?goal:goal+(this.airy-goal)*Math.exp(-dt/450)
+  // El público entra a la vez que uno se sienta.
+  const {l,s,row,seats,focus,crowd}=this.state,here=goal&&crowd
+  if(here){
+   const id=[l,s,row,focus,...seats].join()
+   if(id!==this.seated){
+    this.seated=id
+    this.crowd.around(this.seatPose(true).p,(a,b,r,c)=>a===l&&b===s&&r===row&&seats.includes(c))
+   }
+  }
+  if(this.crowd.step(here?1:0,dt,this.amount.time.value,reduced.matches))this.draw()
   this.air(this.airy,this.h*this.r.getPixelRatio()*.5/Math.tan(this.camera.fov*Math.PI/360))
  }
  // Resplandor de los focos y las líneas de color. Solo de noche y dentro.
@@ -339,6 +353,22 @@ export class Viewer{
   // Al elegir butaca se atenúa: el anillo de ledes queda junto a la primera fila.
   this.bloom.strength=seen.bloom[0]*(1-this.state.sun.day)*mix(.2,1,this.amount.context.value)
   this.composer.render()
+ }
+ // Foto de lo que se ve al frente desde la butaca, sin girar la cabeza. Se dibuja
+ // con la proporción de la foto y se copia antes de que el navegador la muestre.
+ photo(w,h){
+  const c=this.camera,keep=[this.pan,this.tilt,this.eyeZoom]
+  this.pan=this.tilt=0;this.eyeZoom=1
+  const {p,q}=this.seatPose(true)
+  this.apply({p,q,fov:66,dx:0,dy:0})
+  c.clearViewOffset();c.aspect=w/h;c.updateProjectionMatrix()
+  this.sky.position.copy(c.position)
+  if(this.glowing())this.glow();else this.r.render(this.scene,c)
+  const out=document.createElement('canvas');out.width=w;out.height=h
+  out.getContext('2d').drawImage(this.r.domElement,0,0,w,h)
+  ;[this.pan,this.tilt,this.eyeZoom]=keep
+  c.aspect=this.w/this.h;this.update()
+  return out.toDataURL('image/jpeg',.84)
  }
  screen(v){
   const p=this.vec.set(...v).project(this.camera)

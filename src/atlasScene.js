@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { disposeThree, easeInOutCubic } from './shared.jsx';
+import { disposeThree, easeInOutCubic, photograph } from './shared.jsx';
 import { belongs, partById, partOf, travel } from './atlasParts.js';
 import { cruiseSky, ghostMaterial, paletteTextures, studioBackdrop, studioEnvironment, textured } from './atlasMaterials.js';
 import { readSeats } from './atlasSeats.js';
@@ -35,7 +35,7 @@ const AROUND = /^(skin|cap|trim|pylon|bulk|stairs|spiral|motor\.(gondola|fan)|wi
 const DECKS = { main: /^(main|Mroof|LDpanels)/, upper: /^(upper|Uroof)/ };
 const SHELL = /^(skin.*todo|(wing|fin|tail).*superficie|cap|keel|motor\.gondola)/;
 
-export async function createAtlas(canvas, { onLoad, onSeats, onHover, onPick, onError }) {
+export async function createAtlas(canvas, { onLoad, onProgress = () => {}, onSeats, onHover, onPick, onError }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -146,8 +146,31 @@ export async function createAtlas(canvas, { onLoad, onSeats, onHover, onPick, on
   };
 
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const fetchModel = (file) =>
-    loader.loadAsync(url(`${file}.glb`)).then(({ scene: root }) => {
+  // En producción cada modelo viaja comprimido (.glbz, un 40 % menos; lo crea
+  // vite.config.js). Si el navegador no sabe abrirlo, se pide el original.
+  const packed = import.meta.env.PROD && typeof DecompressionStream === 'function';
+  const download = async (file, onPart) => {
+    let r = packed && (await fetch(url(`${file}.glbz`)));
+    const zipped = r?.ok && !/html/.test(r.headers.get('content-type') || '');
+    if (!zipped) r = await fetch(url(`${file}.glb`));
+    if (!r.ok) throw new Error(`${file}.glb`);
+    const total = +r.headers.get('content-length');
+    let got = 0;
+    let body = r.body;
+    if (onPart && total && body) {
+      body = body.pipeThrough(new TransformStream({
+        transform(chunk, out) {
+          got += chunk.byteLength;
+          onPart(Math.min(1, got / total));
+          out.enqueue(chunk);
+        },
+      }));
+    }
+    if (zipped) body = body.pipeThrough(new DecompressionStream('gzip'));
+    return new Response(body).arrayBuffer();
+  };
+  const fetchModel = (file, onPart) =>
+    download(file, onPart).then((data) => new Promise((ok, no) => loader.parse(data, '', ok, no))).then(({ scene: root }) => {
       const list = [];
       if (dead) return list;
       root.updateMatrixWorld(true);
@@ -180,7 +203,7 @@ export async function createAtlas(canvas, { onLoad, onSeats, onHover, onPick, on
   const ready = new Set();
   const waiting = {};
   const load = (file) =>
-    (waiting[file] ||= fetchModel(file).then((list) => {
+    (waiting[file] ||= fetchModel(file, (f) => !dead && onProgress(file, f)).then((list) => {
       if (dead) return;
       place(list, 'light');
       ready.add(file);
@@ -241,7 +264,7 @@ export async function createAtlas(canvas, { onLoad, onSeats, onHover, onPick, on
   }
   const FREE = [1.15, 1.15, 1.15];
   const TAKEN = [0.2, 0.21, 0.24];
-  const CHOSEN = [4.2, 1.45, 0.2];
+  const CHOSEN = [4.2, 2.35, 0.14];
   const OVER = [2.1, 2.1, 2.2];
   const DIM = [0.42, 0.44, 0.5];
   const plain = [1, 1, 1];
@@ -839,6 +862,17 @@ export async function createAtlas(canvas, { onLoad, onSeats, onHover, onPick, on
     },
     goTo: (id, time = 900) => frameSeat(seatById[id], time),
     sit: (id) => (id ? sitDown(seatById[id]) : standUp()),
+    // lo que se ve de frente desde la butaca, aunque se esté mirando a otro lado
+    photo() {
+      const keep = [look.yaw, look.pitch];
+      [look.yaw, look.pitch] = [state.sit.yaw, state.sit.tilt];
+      aim();
+      const url = photograph(renderer, scene, camera, 66);
+      [look.yaw, look.pitch] = keep;
+      aim();
+      invalidate();
+      return url;
+    },
     reframe(time = 900) {
       if (state.sit) return;
       if (state.part) framePart(partById(state.part), time);

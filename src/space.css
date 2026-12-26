@@ -1,0 +1,56 @@
+/* Cabecera y pasos comunes (cine y A380) */
+.sp-head {
+  position: absolute; z-index: 14; inset: 0 var(--right) auto 0; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px;
+  padding: 18px 16px 30px; background: linear-gradient(rgba(5, 8, 23, 0.55), transparent); color: #fff; pointer-events: none;
+  font: 400 15px/1.2 var(--t-font); letter-spacing: 0; -webkit-font-smoothing: antialiased; transition: inset 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sp-head button { font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; pointer-events: auto; }
+.sp-head button:disabled { cursor: default; opacity: 0.6; }
+.sp-brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.sp-brand strong { display: block; font-size: 19px; font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
+.sp-brand small { display: block; margin-top: 3px; color: var(--t-soft); font-size: 13px; white-space: nowrap; }
+.sp-round {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--t-line); border-radius: 50%;
+  background: var(--t-glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); transition: background 0.2s;
+}
+.sp-round:hover { background: rgba(38, 49, 88, 0.92); }
+.sp-steps { display: flex; align-items: center; gap: 12px; }
+.sp-head .sp-steps button { display: flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: var(--t-soft); font-weight: 600; white-space: nowrap; }
+.sp-steps b { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid rgba(255, 255, 255, 0.32); border-radius: 50%; font-size: 13px; }
+.sp-steps em { width: clamp(12px, 2vw, 40px); height: 1px; background: rgba(255, 255, 255, 0.2); }
+.sp-steps em.is-done { background: rgba(255, 207, 50, 0.5); }
+.sp-head .sp-steps .is-current, .sp-head .sp-steps .is-done:hover { color: #fff; }
+.sp-steps .is-current b { border-color: var(--t-amber); background: var(--t-amber); color: var(--t-ink); }
+.sp-steps .is-done b { border-color: rgba(255, 207, 50, 0.5); color: var(--t-amber); }
+.sp-tools { display: flex; justify-content: flex-end; gap: 8px; }
+.sp-head :focus-visible { outline: 2px solid var(--t-amber); outline-offset: 3px; }
+
+@media (max-width: 1240px) { .sp-head { gap: 12px; } .sp-steps { gap: 8px; } .sp-steps em { width: 10px; } }
+@media (max-width: 820px) {
+  .sp-head { display: flex; justify-content: space-between; padding: calc(12px + env(safe-area-inset-top)) 14px 26px; }
+  .sp-brand { gap: 10px; }
+  .sp-brand strong { font-size: 17px; }
+  .sp-brand small { font-size: 12px; }
+  .sp-steps { position: absolute; top: calc(70px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; font-size: 14px; }
+  .sp-steps b { width: 23px; height: 23px; font-size: 12px; }
+  .sp-steps em { width: 4vw; }
+  .sp-head.is-busy .sp-steps { display: none; }
+}
+
+/* Fila de acciones al estar sentado: volver, qué butaca es, comparar y compartir */
+.sc-actions { position: absolute; z-index: 15; top: 84px; left: calc(50% - var(--right, 0px) / 2); translate: -50% 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
+@media (max-width: 820px) {
+  .sc-actions { top: calc(68px + env(safe-area-inset-top)); left: 0; translate: none; width: 100%; gap: 7px; flex-wrap: wrap; }
+  .sc-actions .sc-pill { height: 38px; padding: 0 14px; font-size: 14px; }
+  .sc-actions .sc-pill.is-round { width: 38px; padding: 0; }
+  .sc-actions .t3d-preview { order: 3; }
+}
+/* cuatro pasos no caben en un móvil con sus líneas */
+@media (max-width: 440px) {
+  .sp-steps:has(button:nth-of-type(4)) { gap: 11px; font-size: 13.5px; }
+  .sp-steps:has(button:nth-of-type(4)) em { display: none; }
+  .sp-head .sp-steps:has(button:nth-of-type(4)) button { gap: 5px; }
+}
+/* sentado, el fondo puede ser muy claro: más velo detrás de los pasos */
+.sp-head.is-busy { padding-bottom: 72px; background: linear-gradient(rgba(5, 8, 23, 0.82), rgba(5, 8, 23, 0.5) 45%, transparent); }
+.sp-head.is-busy :is(small, .sp-steps button) { color: #dbe1f0; }

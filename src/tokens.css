@@ -1,0 +1,18 @@
+/* Lenguaje común de los cuatro espacios: el del Camp Nou y el Palau.
+   Cristal azul noche, DM Sans y el ámbar para lo elegido y la acción principal. */
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/camp-nou/assets/dmsans.woff2') format('woff2');
+  font-weight: 400 750;
+  font-display: swap;
+}
+:root {
+  --t-font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --t-amber: #ffcf32;
+  --t-amber-hi: #ffdc68;
+  --t-ink: #0d1226; /* texto sobre ámbar */
+  --t-soft: #b8c1d6;
+  --t-glass: rgba(9, 15, 36, 0.8);
+  --t-solid: #0f1730;
+  --t-line: rgba(255, 255, 255, 0.16);
+}

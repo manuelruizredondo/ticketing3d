@@ -8,9 +8,11 @@ import {
 import {
   easeInOutCubic, hash01, readStorage, writeStorage, useNarrow, disposeThree,
   Ic, icons, fmtEUR, Panel, PanelHeader, Section, Row, RowButton, Stats,
-  SliderRow, Segmented, Switch, Stepper, NumberRow, Tile, Tabs, ToolBar, ProposalCard, Figure,
-  useToast, useKeys, useUiPref,
+  SliderRow, Segmented, Switch, Stepper, NumberRow, Tile, Tabs, ProposalCard, Figure,
+  useToast, useKeys, useUiPref, photograph,
 } from './shared.jsx';
+import SpaceHeader from './SpaceHeader.jsx';
+import { CompareDialog, SeatActions, shareSeat, useCompare } from './SeatCompare.jsx';
 
 // ============================================================================
 // Configurador 3D de sala de cine — Cinemes Full HD (Centre Splau)
@@ -49,8 +51,8 @@ const STATE_COLORS = {
   free: '#8d8a96',
   vip: '#d8232a',
   blocked: '#403c48',
-  sold: '#6b5a20',
-  proposal: '#34d399',
+  sold: '#5b6180',
+  proposal: '#ffcf32',
 };
 
 const DEFAULT_PARAMS = {
@@ -156,6 +158,7 @@ export default function CinemaConfigurator({ onExit }) {
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [preview, setPreview] = useState(null); // { index, playing } en orden de selección
   const [arrivedSeat, setArrivedSeat] = useState(null);
+  const [review, setReview] = useState(false);
   const povSeat = preview && selectedSeats[preview.index];
   const povUI = !!povSeat;
   const panelOpen = panelVisible && !povUI;
@@ -166,6 +169,7 @@ export default function CinemaConfigurator({ onExit }) {
   const [hist, setHist] = useState({ u: false, r: false });
   const [uiPref, setUiPref] = useUiPref('ticketing3d.ui.cine', { tab: 'venta' });
   const { toast, showToast } = useToast();
+  const compare = useCompare();
   const panelOpenRef = useRef(true);
   const narrowRef = useRef(false);
 
@@ -184,6 +188,13 @@ export default function CinemaConfigurator({ onExit }) {
     if (compact) setPanelOpen(false);
   };
 
+  // el resumen de la compra es la pestaña «Venta» del panel
+  const openReview = () => {
+    setPreview(null);
+    setTab('venta');
+    setPanelOpen(true);
+    setReview(true);
+  };
   const startPreview = () => {
     const t = T.current;
     if (!t || t.tourActive || !selectionCount) return;
@@ -380,9 +391,9 @@ export default function CinemaConfigurator({ onExit }) {
       blocked: new THREE.MeshStandardMaterial({ color: 0x35323a, roughness: 0.95 }),
       sold: new THREE.MeshStandardMaterial({ color: 0x221d26, roughness: 0.95 }),
       proposal: new THREE.MeshStandardMaterial({
-        color: 0x1f9d55,
-        emissive: 0x34d399,
-        emissiveIntensity: 0.45,
+        color: 0xc98a08,
+        emissive: 0xffb400,
+        emissiveIntensity: 0.42,
         roughness: 0.8,
       }),
       shell: new THREE.MeshStandardMaterial({ color: 0x0d0d10, roughness: 0.49, metalness: 0.22, vertexColors: true }),
@@ -464,9 +475,9 @@ export default function CinemaConfigurator({ onExit }) {
 
     // ---- baliza de la última butaca marcada o visitada ------------------------
     const markerMat = new THREE.MeshStandardMaterial({
-      color: 0x1f9d55,
-      emissive: 0x34d399,
-      emissiveIntensity: 1.1,
+      color: 0xc98a08,
+      emissive: 0xffb400,
+      emissiveIntensity: 1,
     });
     const markerGrp = new THREE.Group();
     const markerCone = new THREE.Mesh(
@@ -772,6 +783,15 @@ export default function CinemaConfigurator({ onExit }) {
     T.current.snapshot = () => {
       renderer.render(scene, camera);
       return renderer.domElement.toDataURL('image/png');
+    };
+
+    // lo que se ve de frente desde una butaca, para compararla con otras
+    T.current.photo = (seat) => {
+      const t = T.current;
+      camera.position.copy(t.seatByKey.get(seat.key).getWorldPosition(new THREE.Vector3()));
+      camera.position.y += 1.15;
+      camera.lookAt(t.screenCenter);
+      return photograph(renderer, scene, camera, 66); // el bucle recoloca la cámara
     };
 
     // ---- picking ----------------------------------------------------------------
@@ -1748,6 +1768,18 @@ export default function CinemaConfigurator({ onExit }) {
     recount();
   }, [params, regenTick, applySeatState, recount]);
 
+  // al cambiar la sala, las fotos guardadas ya no valen; y si se ha abierto un
+  // enlace a una butaca, se sienta en ella en cuanto existe
+  const linkSeat = useRef(new URLSearchParams(window.location.hash.slice(1)).get('butaca'));
+  useEffect(() => {
+    compare.clear();
+    const key = linkSeat.current;
+    linkSeat.current = null;
+    if (!key) return;
+    if (T.current?.seatByKey.has(key)) sitIn(key);
+    else showToast('Ese enlace no lleva a ninguna butaca');
+  }, [params, regenTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // --------------------------------------------------------------------------
   // Compra de entradas: selección manual y sugerencias de butacas contiguas
   // --------------------------------------------------------------------------
@@ -1895,19 +1927,28 @@ export default function CinemaConfigurator({ onExit }) {
       .catch(() => showToast('Ese archivo no es una configuración de sala'));
   };
 
-  const shareLink = () => {
-    try {
-      const json = JSON.stringify(serialize());
-      const b64 = encodeURIComponent(utf8ToBase64(json));
-      const url = `${window.location.origin}${window.location.pathname}#c=${b64}`;
-      window.history.replaceState(null, '', `#c=${b64}`);
-      const done = () => showToast('Enlace copiado al portapapeles');
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(done, done);
-      } else done();
-    } catch (err) {
-      showToast('No se pudo generar el enlace');
-    }
+  // la sala entera viaja en el enlace; con `key`, además, sienta en esa butaca
+  const shareLink = (key) => {
+    const room = encodeURIComponent(utf8ToBase64(JSON.stringify(serialize())));
+    shareSeat('Sala de cine · Ticketing3D', `#c=${room}${key ? `&butaca=${key}` : ''}`, showToast);
+  };
+
+  const keepSeat = () => {
+    const vip = povSeat.autoVip || seatStates.current.get(povSeat.key) === 'vip';
+    const away = Math.round(T.current.seatByKey.get(povSeat.key).position.distanceTo(T.current.screenCenter));
+    compare.keep({
+      id: povSeat.key,
+      photo: T.current.photo(povSeat),
+      title: describeSeats([povSeat]),
+      price: priceOf(povSeat),
+      euros: fmtEUR(priceOf(povSeat)),
+      away,
+      lines: [vip ? 'VIP' : 'Estándar', `A ${away} m de la pantalla`],
+    });
+  };
+  const sitIn = (key) => {
+    updateSelection([key]);
+    setPreview({ index: 0, playing: false });
   };
 
   const resetAll = () => {
@@ -1970,18 +2011,22 @@ export default function CinemaConfigurator({ onExit }) {
         </div>
       )}
 
-      {/* salir al menú principal (arriba izquierda) */}
-      {!povUI && onExit && (
-        <button
-          className="t3d-fab"
-          style={{ top: 14, left: 14 }}
-          title="Menú principal"
-          aria-label="Volver al menú principal"
-          onClick={onExit}
-        >
-          <Ic size={18}>{icons.back}</Ic>
-        </button>
-      )}
+      <SpaceHeader
+        title="Sala de cine" subtitle="Cinemes Full HD · Centre Splau" onExit={onExit}
+        right={panelOpen && !isNarrow ? PANEL_OFFSET * 2 : 0} hideSteps={povUI || tourUI}
+        steps={[
+          { label: 'Butaca', onClick: () => { setPreview(null); setReview(false); chooseMode('select'); } },
+          { label: 'Vista', onClick: startPreview, disabled: !selectionCount },
+          { label: 'Resumen', onClick: openReview, disabled: !selectionCount },
+        ]}
+        at={povUI ? 1 : review && selectionCount && panelOpen ? 2 : 0}
+      >
+        {!povUI && !panelOpen && (
+          <button className="sp-round" aria-label="Abrir panel de la sala" title="Panel de la sala (M)" onClick={() => setPanelOpen(true)}>
+            <Ic size={18}>{icons.menu}</Ic>
+          </button>
+        )}
+      </SpaceHeader>
 
       {/* vista top / posición original (abajo izquierda) */}
       {!povUI && (
@@ -2022,49 +2067,29 @@ export default function CinemaConfigurator({ onExit }) {
         }}
       />
 
-      {/* hamburguesa (cuando el panel está cerrado) */}
-      {!povUI && (
-        <button
-          className={`t3d-fab${panelOpen ? ' is-hidden' : ''}`}
-          style={{ top: 14, right: 14 }}
-          aria-label="Abrir panel de configuración"
-          aria-hidden={panelOpen}
-          tabIndex={panelOpen ? -1 : 0}
-          onClick={() => setPanelOpen(true)}
+      {povUI && (
+        <SeatActions
+          back="Butacas" onBack={() => setPreview(null)}
+          count={compare.items.length} onCompare={keepSeat} onShare={() => shareLink(povSeat.key)}
         >
-          <Ic size={18}>{icons.menu}</Ic>
-        </button>
+          <SeatPreviewBar
+            seat={povSeat}
+            vip={povSeat.autoVip || seatStates.current.get(povSeat.key) === 'vip'}
+            index={preview.index}
+            count={selectionCount}
+            playing={playing}
+            arrived={arrivedSeat === povSeat}
+            onStep={stepPreview}
+            onPlay={togglePlayback}
+          />
+        </SeatActions>
       )}
-
-      {povUI ? (
-        <SeatPreviewBar
-          seat={povSeat}
-          vip={povSeat.autoVip || seatStates.current.get(povSeat.key) === 'vip'}
-          index={preview.index}
-          count={selectionCount}
-          playing={playing}
-          arrived={arrivedSeat === povSeat}
-          onStep={stepPreview}
-          onPlay={togglePlayback}
-          onClose={() => setPreview(null)}
-        />
-      ) : (
-        <ToolBar
-          label="Selección y vista de butacas"
-          hidden={tourUI}
-          offsetX={panelOpen && !isNarrow ? PANEL_OFFSET : 0}
-          items={[
-            { key: 'select', label: 'Seleccionar butaca', icon: icons.check, active: mode === 'select', shortcut: 'S', onClick: () => chooseMode('select') },
-            { key: 'preview', label: selectionCount > 1 ? 'Ver butacas seleccionadas' : 'Ver butaca seleccionada',
-              icon: icons.eye, disabled: !selectionCount, shortcut: 'V', onClick: startPreview },
-          ]}
-        />
-      )}
+      <CompareDialog compare={compare} here={povSeat?.key} onGo={sitIn} onMore={() => setPreview(null)} />
 
       {!panelOpen && !povUI && !tourUI && selectionCount > 0 && (
         <button
           className="t3d-selection-summary"
-          onClick={() => { setTab('venta'); setPanelOpen(true); }}
+          onClick={openReview}
         >
           <Ic size={16}>{icons.ticket}</Ic>
           {selectionDetail} · {fmtEUR(selectionTotal)}
@@ -2077,15 +2102,13 @@ export default function CinemaConfigurator({ onExit }) {
       <Panel
         open={panelOpen}
         sheet={isNarrow}
-        accent="#ff453a"
+        accent="#ffcf32"
         label="Configuración de la sala"
         onClose={() => setPanelOpen(false)}
         top={
           <>
             <PanelHeader
-              eyebrow="Ticketing3D / Cine / Nº 01"
-              title="Sala de cine"
-              subtitle="Cinemes Full HD · Centre Splau"
+              title={{ venta: 'Entradas', sala: 'Diseña la sala', mas: 'Más opciones' }[uiPref.tab]}
               onClose={() => setPanelOpen(false)}
               actions={[
                 { label: 'Deshacer', icon: icons.undo, onClick: undo, disabled: !hist.u, shortcut: '⌘Z' },
@@ -2213,7 +2236,7 @@ export default function CinemaConfigurator({ onExit }) {
 
             <Section label="Archivo" plain>
               <div className="t3d-tiles">
-                <Tile icon={icons.share} label="Compartir" onClick={shareLink} />
+                <Tile icon={icons.share} label="Compartir" onClick={() => shareLink()} />
                 <Tile icon={icons.download} label="Exportar" onClick={exportConfig} />
                 <Tile icon={icons.upload} label="Importar" onClick={() => fileRef.current && fileRef.current.click()} />
                 <Tile icon={icons.trash} label="Restablecer" onClick={resetAll} />
@@ -2247,16 +2270,11 @@ export default function CinemaConfigurator({ onExit }) {
   );
 }
 
-function SeatPreviewBar({ seat, vip, index, count, playing, arrived, onStep, onPlay, onClose }) {
+function SeatPreviewBar({ seat, vip, index, count, playing, arrived, onStep, onPlay }) {
   const multiple = count > 1;
   const playLabel = playing ? 'Pausar recorrido' : index === count - 1 ? 'Repetir recorrido' : 'Reanudar recorrido';
   return (
     <div className="t3d-preview" role="toolbar" aria-label="Vista de las butacas seleccionadas">
-      <button className="t3d-preview-back" onClick={onClose} aria-label="Volver al plano" title="Volver al plano (Esc)">
-        <Ic size={17}>{icons.back}</Ic>
-        <span>Volver al plano</span>
-      </button>
-      <span className="t3d-toolbar-sep" />
       {multiple && (
         <button onClick={() => onStep(-1)} aria-label="Butaca anterior" title="Butaca anterior (←)">
           <Ic size={19}><path d="m15 6-6 6 6 6" /></Ic>
@@ -2345,7 +2363,7 @@ const ui = {
     left: 72,
     borderRadius: 14,
     border: '0.5px solid rgba(255,255,255,.16)',
-    background: 'rgba(30,30,32,.5)',
+    background: 'var(--t-glass)',
     backdropFilter: 'blur(30px) saturate(180%)',
     WebkitBackdropFilter: 'blur(30px) saturate(180%)',
     cursor: 'pointer',
@@ -2367,14 +2385,14 @@ const ui = {
   },
   povHint: {
     WebkitBackdropFilter: 'blur(30px) saturate(180%)',
-    background: 'rgba(30,30,32,.62)',
+    background: 'var(--t-glass)',
     backdropFilter: 'blur(30px) saturate(180%)',
     border: '1px solid rgba(255,255,255,.16)',
     borderRadius: 18,
     padding: '8px 18px',
     color: '#e8e6ec',
     fontSize: 12.5,
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+    fontFamily: 'var(--t-font)',
     textAlign: 'center',
     lineHeight: 1.4,
   },
@@ -2382,13 +2400,13 @@ const ui = {
     position: 'absolute',
     display: 'none',
     pointerEvents: 'none',
-    background: 'rgba(30,30,32,.62)',
-    border: '1px solid rgba(216,35,42,.45)',
+    background: 'var(--t-glass)',
+    border: '1px solid var(--t-line)',
     borderRadius: 8,
     padding: '5px 10px',
     color: '#e8e6ec',
     fontSize: 12,
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+    fontFamily: 'var(--t-font)',
     whiteSpace: 'nowrap',
     zIndex: 10,
   },
@@ -2397,14 +2415,14 @@ const ui = {
     display: 'none',
     transform: 'translate(-50%, -115%)',
     pointerEvents: 'none',
-    background: 'rgba(10,26,20,.92)',
-    border: '1px solid rgba(52,211,153,.6)',
+    background: 'var(--t-solid)',
+    border: '1px solid rgba(255,207,50,.6)',
     borderRadius: 999,
     padding: '6px 14px',
-    color: '#a7f3d0',
+    color: '#ffcf32',
     fontSize: 12.5,
     fontWeight: 600,
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+    fontFamily: 'var(--t-font)',
     whiteSpace: 'nowrap',
     zIndex: 9,
   },

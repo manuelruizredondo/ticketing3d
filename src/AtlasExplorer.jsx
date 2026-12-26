@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './atlas.css';
 import { createAtlas } from './atlasScene.js';
 import { FAMILIES, PARTS, partById } from './atlasParts.js';
-import { MAX_SEATS, euros } from './atlasSeats.js';
+import { FLIGHT, MAX_SEATS, euros } from './atlasSeats.js';
 import AtlasTickets from './AtlasTickets.jsx';
-import { Ic, icons, useKeys, useNarrow } from './shared.jsx';
+import SpaceHeader from './SpaceHeader.jsx';
+import { CompareDialog, SeatActions, shareSeat, useCompare } from './SeatCompare.jsx';
+import { Ic, icons, useKeys, useNarrow, useToast } from './shared.jsx';
 
 // ============================================================================
 // A380 en dos pestañas. Asientos: se elige clase y butaca, uno se sienta a ver
@@ -31,6 +33,7 @@ export default function AtlasExplorer({ onExit }) {
   const [selected, setSelected] = useState(null);
   const [listOpen, setListOpen] = useState(false);
   const [loaded, setLoaded] = useState([]);
+  const [progress, setProgress] = useState({}); // archivo → parte descargada
   const [hover, setHover] = useState(null);
   const [failure, setFailure] = useState(null);
   const [tab, setTab] = useState('asientos');
@@ -42,6 +45,8 @@ export default function AtlasExplorer({ onExit }) {
   const [sitting, setSitting] = useState(null);
   const [booked, setBooked] = useState(false);
   const [curtain, setCurtain] = useState(false);
+  const compare = useCompare();
+  const { toast, showToast } = useToast();
   const booking = tab === 'asientos';
   const part = selected && partById(selected);
   const current = MODES.find((m) => m.id === mode);
@@ -64,6 +69,11 @@ export default function AtlasExplorer({ onExit }) {
     let live = true;
     createAtlas(canvas.current, {
       onLoad: (files) => live && setLoaded(files),
+      // de cinco en cinco, para no repintar con cada trozo que llega
+      onProgress: (file, f) => {
+        const pct = Math.floor(f * 20) * 5;
+        if (live) setProgress((p) => (p[file] === pct ? p : { ...p, [file]: pct }));
+      },
       onSeats: (list) => live && setSeats(list),
       onHover: (h) => {
         if (!live) return;
@@ -175,6 +185,35 @@ export default function AtlasExplorer({ onExit }) {
     setSitting(s);
     scene.current?.sit(s?.id);
   });
+  // un enlace compartido (#/a380?asiento=12A) sienta directamente en esa butaca
+  const linkRef = useRef(null);
+  linkRef.current = () => {
+    const id = new URLSearchParams(window.location.hash.split('?')[1]).get('asiento');
+    if (!id) return;
+    const s = seats.find((x) => x.id === id);
+    if (!s) return showToast('Ese enlace no lleva a ninguna butaca');
+    if (tab !== 'asientos') changeTab('asientos');
+    setCls(s.cls);
+    setDeck(s.deck);
+    sit(s);
+  };
+  const ready = cabin && seats.length > 0;
+  useEffect(() => {
+    if (!ready) return undefined;
+    const go = () => linkRef.current();
+    go();
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, [ready]);
+  const share = () => shareSeat(`A380 · Asiento ${sitting.id}`, `#/a380?asiento=${sitting.id}`, showToast);
+  const keep = () => compare.keep({
+    id: sitting.id,
+    photo: scene.current.photo(),
+    title: `Asiento ${sitting.id}`,
+    price: sitting.price,
+    euros: euros(sitting.price),
+    lines: [sitting.cls.label, sitting.place, sitting.taken ? 'Ya está ocupada' : sitting.about[0]],
+  });
   // la butaca de al lado, en el orden del plano
   const move = (d) => {
     const near = seats.filter((s) => s.cls === sitting.cls && s.deck === sitting.deck).sort((a, b) => a.row - b.row || b.z - a.z);
@@ -211,6 +250,14 @@ export default function AtlasExplorer({ onExit }) {
     if (m && !booking && complete) changeMode(m.id);
   });
 
+  const last = seats.find((s) => s.id === chosen[chosen.length - 1]);
+  const toCabins = () => { if (sitting) sit(null); setCls(null); setDeck(null); };
+  const steps = [
+    { label: 'Cabina', onClick: toCabins, disabled: booked },
+    { label: 'Asiento', onClick: () => sitting && sit(null), disabled: !cls || booked },
+    { label: 'Vista', onClick: () => sit(last), disabled: !last },
+    { label: 'Reserva', onClick: () => sitting && sit(null), disabled: !booked },
+  ];
   const showPanel = !sitting && (!narrow || listOpen || part || booking);
   const tip = hover && !narrow && (hover.seat
     ? `${hover.seat.id} · ${hover.seat.taken ? 'Ocupado' : `${hover.seat.place} · ${euros(hover.seat.price)}`}`
@@ -232,21 +279,21 @@ export default function AtlasExplorer({ onExit }) {
 
       {!started && (
         <div className="at-wait" role="status">
-          <i />
-          Trayendo el avión…
+          <span>Trayendo el avión… {progress.exterior || 0} %</span>
+          <i><b style={{ width: `${progress.exterior || 0}%` }} /></i>
         </div>
+      )}
+
+      {started && !cabin && booking && (
+        <p className="at-cabin" role="status">Trayendo las butacas… {progress.cabina || 0} %</p>
       )}
 
       <div className={`ak-curtain${curtain ? ' is-down' : ''}`} />
 
-      <button
-        className="at-round at-back"
-        aria-label={sitting ? 'Volver al plano' : 'Volver al menú'}
-        title={sitting ? 'Volver al plano' : 'Volver al menú'}
-        onClick={sitting ? () => sit(null) : onExit}
-      >
-        <Ic size={17}>{icons.back}</Ic>
-      </button>
+      <SpaceHeader
+        title="Airbus A380" subtitle={booking ? `${FLIGHT.from[1]} – ${FLIGHT.to[1]}` : 'Por dentro'} onExit={onExit}
+        steps={booking ? steps : null} at={sitting ? 2 : booked ? 3 : cls ? 1 : 0} hideSteps={!!sitting}
+      />
       {narrow && !sitting && <div className="ak-top">{tabs}</div>}
       {narrow && !showPanel && !sitting && (
         <button className="at-pill at-open" onClick={() => setListOpen(true)}>Lista</button>
@@ -267,6 +314,14 @@ export default function AtlasExplorer({ onExit }) {
           <button className="ak-step is-next" aria-label="Butaca siguiente" onClick={() => move(1)}><Ic size={18}>{icons.back}</Ic></button>
         </div>
       )}
+
+      {sitting && <SeatActions back="Asientos" onBack={() => sit(null)} count={compare.items.length} onCompare={keep} onShare={share} />}
+      <CompareDialog
+        compare={compare} here={sitting?.id}
+        onGo={(id) => sit(seats.find((s) => s.id === id))}
+        onMore={() => sit(null)}
+      />
+      {toast}
 
       {showPanel && (
         <aside className={`at-panel${narrow ? ' is-sheet' : ''}`} aria-label={booking ? 'Elegir asiento' : 'Partes del avión'} ref={panel}>

@@ -62,7 +62,7 @@ export function structure(scene,crest){
    for(let i=aisle.from;i<=aisle.to;i++){
     const d=base+i*depth,y=h+rise*i
     const v=j-a+.003,u=j+b-.003
-    const p=(s,d,y)=>P(s,d,y+.012)
+    const p=(s,d,y)=>P(s,d,y+.03)
     const col=i>rows-6?'#323956':l===2?'#54628a':'#454e69'
     wall.quad(p(v,d,y),p(u,d,y),p(u,d+depth,y),p(v,d+depth,y),col)
     if(i<rows-1){
@@ -74,7 +74,7 @@ export function structure(scene,crest){
    if(aisle.gate){
     const {a,b,d,y}=opening(l,aisle)
     for(let i=0;i<4;i++){
-     let x=d+i*depth,z=y+i*rise+.037
+     let x=d+i*depth,z=y+i*rise+.08
      wall.quad(P(a,x,z),P(b,x,z),P(b,x+depth,z),P(a,x+depth,z),['#202438','#202438','#0b0d1e','#0b0d1e'])
      wall.quad(P(a,x+depth-.008,z),P(b,x+depth-.008,z),P(b,x+depth-.008,z+rise),P(a,x+depth-.008,z+rise),'#0a0c15')
     }
@@ -84,7 +84,7 @@ export function structure(scene,crest){
    }
   }
   // Pasillo ante los sectores que empiezan más arriba.
-  for(const p of layout[l])if(p.first)wall.band(p.base-depth,p.h-rise+.008,p.base,p.h-rise+.008,['#6d7286','#6d7286','#565b70','#565b70'],{n:Math.ceil((p.b-p.a)*8),start:p.a,end:p.b})
+  for(const p of layout[l])if(p.first)wall.band(p.base-depth,p.h-rise+.055,p.base,p.h-rise+.055,['#6d7286','#6d7286','#565b70','#565b70'],{n:Math.ceil((p.b-p.a)*8),start:p.a,end:p.b})
   for(const rail of barriers(l))wall.beam(rail.a,rail.b,rail.width,rail.color)
   if(l>0){
    const {bottom,lip,edge,end}=soffit(l)
@@ -95,7 +95,7 @@ export function structure(scene,crest){
    ring(edge,lip,end,lip,['#252840','#252840','#151725','#151725'])
    if(l===1)concourse(wall,glow,ring)
    else ring(end,lip,base+6,bottom-.6,'#10182b')
-   glow.band(end-.35,lip-.016,end-.22,lip-.016,hue(l===1?white:warm,l===1?.7:.8))
+   glow.band(end-.35,lip-.04,end-.22,lip-.04,hue(l===1?white:warm,l===1?.7:.8))
    if(l===1){
     // Anillo blanco de ledes: la luz que domina el estadio de noche.
     halo.band(base-.34,h-.8,base-.34,h+.012,'#ffffff',{repeat:22})

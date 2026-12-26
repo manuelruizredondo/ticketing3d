@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import './tokens.css';
 import './panel.css';
 
 // ============================================================================
@@ -7,6 +8,24 @@ import './panel.css';
 
 export const easeInOutCubic = (t) =>
   t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+// foto de lo que se ve de frente: se dibuja con la proporción de la foto y se
+// copia en el acto, antes de que el navegador muestre el fotograma
+export function photograph(renderer, scene, camera, fov, w = 640, h = 420) {
+  const { aspect, fov: was } = camera;
+  camera.aspect = w / h;
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  out.getContext('2d').drawImage(renderer.domElement, 0, 0, w, h);
+  camera.aspect = aspect;
+  camera.fov = was;
+  camera.updateProjectionMatrix();
+  return out.toDataURL('image/jpeg', 0.84);
+}
 
 // hash determinista → [0,1). Con él la ocupación simulada es estable: subir
 // el slider añade asientos vendidos sin cambiar los que ya lo estaban.
@@ -252,6 +271,14 @@ export const icons = {
     </>
   ),
   check: <polyline points="20 6 9 17 4 12" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  compare: (
+    <>
+      <rect x="2.5" y="5" width="8.5" height="14" rx="2" />
+      <rect x="13" y="5" width="8.5" height="14" rx="2" />
+    </>
+  ),
+  shareUp: <path d="M12 15V3m-4 4 4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" />,
 };
 
 // ============================================================================
@@ -314,36 +341,26 @@ export function Panel({ open, sheet, accent, label, onClose, top, children }) {
   );
 }
 
-// cabecera editorial: código de barras, antetítulo con acciones, título grande.
+// cabecera del panel: título grande y acciones
 // acciones: [{ icon, label, onClick, disabled, shortcut }]
-export const PanelHeader = ({ eyebrow, title, subtitle, onClose, actions = [] }) => (
+export const PanelHeader = ({ title, onClose, actions = [] }) => (
   <div className="t3d-head">
-    <span className="t3d-barcode" aria-hidden="true" />
-    <div className="t3d-head-bar">
-      <span className="t3d-eyebrow">{eyebrow}</span>
-      {actions.map((a) => (
-        <button
-          key={a.label}
-          className="t3d-icon-btn"
-          aria-label={a.label}
-          title={a.shortcut ? `${a.label} (${a.shortcut})` : a.label}
-          disabled={a.disabled}
-          onClick={a.onClick}
-        >
-          <Ic size={13}>{a.icon}</Ic>
-        </button>
-      ))}
-      <button className="t3d-icon-btn" aria-label="Cerrar panel" title="Cerrar (Esc)" onClick={onClose}>
-        <Ic size={13}>{icons.x}</Ic>
+    <h2 className="t3d-title">{title}</h2>
+    {actions.map((a) => (
+      <button
+        key={a.label}
+        className="t3d-icon-btn"
+        aria-label={a.label}
+        title={a.shortcut ? `${a.label} (${a.shortcut})` : a.label}
+        disabled={a.disabled}
+        onClick={a.onClick}
+      >
+        <Ic size={15}>{a.icon}</Ic>
       </button>
-    </div>
-    <h2 className="t3d-title">
-      {title}
-      <svg viewBox="0 0 10 10" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="0.7">
-        <path d="M1 9 9 1M3.2 1H9v5.8" />
-      </svg>
-    </h2>
-    {subtitle && <p className="t3d-subtitle">{subtitle}</p>}
+    ))}
+    <button className="t3d-icon-btn" aria-label="Cerrar panel" title="Cerrar (Esc)" onClick={onClose}>
+      <Ic size={15}>{icons.x}</Ic>
+    </button>
   </div>
 );
 
@@ -363,43 +380,14 @@ export const Tabs = ({ tabs, value, onChange }) => (
   </div>
 );
 
-// barra flotante de herramientas sobre la escena (estilo barra de marcado)
-// items: [{ key, label, icon, active, disabled, onClick, dot, shortcut } | { sep: true }]
-export const ToolBar = ({ items, hidden, offsetX = 0, label }) => (
-  <div
-    className={`t3d-toolbar${hidden ? ' is-hidden' : ''}`}
-    style={{ '--ox': `${offsetX}px` }}
-    role="toolbar"
-    aria-label={label}
-    {...(hidden ? { inert: '' } : {})}
-  >
-    {items.map((it, i) =>
-      it.sep ? (
-        <span key={`sep${i}`} className="t3d-toolbar-sep" />
-      ) : (
-        <button
-          key={it.key}
-          aria-pressed={it.active}
-          disabled={it.disabled}
-          title={it.shortcut ? `${it.label} (${it.shortcut})` : it.label}
-          onClick={it.onClick}
-        >
-          {it.dot ? <span className="t3d-dot" style={{ background: it.dot }} /> : <Ic size={15}>{it.icon}</Ic>}
-          <span>{it.label}</span>
-        </button>
-      )
-    )}
-  </div>
-);
-
-// aviso breve tipo HUD de iOS; showToast('Texto') lo muestra 2 s
+// aviso breve tipo HUD de iOS; showToast('Texto') lo muestra unos segundos
 export function useToast() {
   const [msg, setMsg] = useState(null);
   const timer = useRef(0);
   const showToast = useCallback((text) => {
     window.clearTimeout(timer.current);
     setMsg({ text, id: Date.now() });
-    timer.current = window.setTimeout(() => setMsg(null), 2000);
+    timer.current = window.setTimeout(() => setMsg(null), 3400);
   }, []);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const toast = (

@@ -400,7 +400,7 @@ export class Seating{
    const c=p.l===2||p.l===4?blue:red
    const active=p.r===row
    p.chosen=active&&!p.busy&&selected.includes(p.c)
-   p.goal=p.chosen||over&&over.ready&&p.r===over.r&&hover.includes(p.c)?0:1
+   p.goal=p.chosen||pov&&this.full||over&&over.ready&&p.r===over.r&&hover.includes(p.c)?0:1
    if(!p.goal)p.ajar=true
    else if(p.fold===1&&p!==this.held)p.ajar=false
    let preview=active&&selected.includes(p.c)?gold:p.color??p.original

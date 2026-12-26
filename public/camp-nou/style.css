@@ -780,3 +780,25 @@ dialog.media::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none;backgro
 #viewer.touring #exit{display:none}
 @media(max-width:720px){#exit{width:36px;height:36px}#exit:not([hidden])+#crest{display:none}.brand:has(#exit:not([hidden])){gap:9px}}
 @media(max-height:620px) and (orientation:landscape){#exit{width:35px;height:35px}}
+/* Compartir y comparar */
+@media(min-width:721px){#strip{width:max-content}.eyeheading{white-space:nowrap}}
+#strip .pill b{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;font-size:.76rem;color:#0d1226;background:var(--yellow)}
+#strip .shareSeat{width:44px;padding:0}
+dialog.compare{width:min(1060px,94vw)}
+.compare .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:18px}
+.compare article{display:flex;flex-direction:column;gap:7px}
+.compare img{display:block;width:100%;aspect-ratio:64/42;object-fit:cover;border-radius:14px;background:#050b19}
+.compare .between{margin-top:5px}
+.compare strong{color:var(--yellow);font-size:1.2rem}
+.compare mark{display:inline-block;margin-right:8px;padding:1px 9px;border-radius:20px;font-size:.82rem;font-weight:650;color:var(--yellow);background:#ffcf321c}
+.compare .actions{display:flex;margin-top:auto;padding-top:8px}
+.compare .actions .secondary,.compare .here{flex:1;height:44px}
+.compare .here{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--sub);font-size:.95rem;font-weight:650}
+.compare .slot button{flex:1;min-height:180px;flex-direction:column;border:1px dashed #ffffff4d;border-radius:14px;color:var(--sub)}
+.compare .slot button:hover{color:#fff;border-color:var(--yellow)}
+.share input{width:100%;margin-top:14px;padding:12px 14px;border:1px solid #ffffff40;border-radius:12px;background:#ffffff0b}
+@media(max-width:720px){
+ #strip .shareSeat{width:36px;padding:0}
+ .compare .cards{gap:22px}
+ .compare .slot button{min-height:96px}
+}

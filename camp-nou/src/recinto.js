@@ -1,6 +1,6 @@
 // Lo que cambia de un recinto a otro: nombre, textos, encuadres y extras.
 export default {
- name:'Spotify Camp Nou',file:'Camp-Nou',inside:'Interior del estadio',
+ name:'Spotify Camp Nou',route:'estadio',file:'Camp-Nou',inside:'Interior del estadio',
  noun:'estadio',model:'Estadio 3D interactivo',ground:'césped',turf:'CAMPO',look:'Campo',
  // Simulador de sol, vista exterior y vídeo que se pone solo en las pantallas.
  sun:true,outside:true,video:'intro.mp4',videoName:'Vídeo del FC Barcelona',

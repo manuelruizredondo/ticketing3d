@@ -9,6 +9,7 @@ import {readNight} from './noche.js'
 import {Ambience} from './sonido.js'
 import {P} from './materials.js'
 import {icon as I} from './icons.js'
+import {encode,decode,address} from './enlace.js'
 import {areas,levels,layout,blocks,zone,wrap,clamp,place,side,occupied,proposal,nearest,code,cost,find,near,apart} from './layout.js'
 const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q))
 const canvas=$('#scene'),root=$('#viewer'),dialog=$('#modal'),dock=$('#dock'),pins=$('#pins'),numbers=$('#numbers'),strip=$('#strip'),floor=$('#floor'),tip=$('#tip')
@@ -18,7 +19,7 @@ const summer=Number(today.slice(0,4))+(today.slice(5)>'06-21'?1:0)+'-06-21'
 // El estadio se abre de noche, con las luces encendidas.
 const nightTime=22*60+30,dayTime=17*60
 const prices=blocks.map(p=>p.price),lowest=Math.floor(Math.min(...prices)/5)*5,highest=Math.max(...prices)
-const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,...venue.start,seats:[],row:1,focus:null,flat:false,exterior:false,screens:true,max:highest,level:-1,grid:false}
+const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,...venue.start,seats:[],row:1,focus:null,flat:false,exterior:false,screens:true,crowd:true,max:highest,level:-1,grid:false}
 let view,drag,renderer,hover,toastTimer,zoneHover,reference=0,gl=true,tour=null,plan=null
 const dial=setupSun(st,()=>{
  view?.setSun(st.sun)
@@ -91,7 +92,7 @@ function render(){
  }).join('')
  const switcher=(a,icon,text,sel)=>btn(a,I(icon,17)+text,sel?'on':'','aria-pressed="'+sel+'"')
  $('#lower').innerHTML=atMap()&&gl?'<div class="switch">'+switcher('3d','cube','3D',!st.flat&&!st.exterior)+switcher('2d','map','2D',st.flat)+(venue.outside?switcher('outside','stadium','Exterior',st.exterior):'')+'</div>':isEye()?'<div class="switch">'+switcher('roof','stadium',st.roof?venue.look:'Cubierta',!!st.roof&&!st.display)+switcher('screens','screen','Ver pantalla',!!st.display&&!!st.screens)+'</div>':''
- $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+(venue.sun?ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):''):'')+(sound&&!sound.failed?ico('sound',sound.on?'sound':'mute',soundLabel()):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
+ $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+(venue.sun?ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):''):'')+(isEye()?ico('crowd','people',st.crowd?'Vaciar las gradas':'Llenar las gradas',st.crowd?'circle on':'circle','aria-pressed="'+st.crowd+'"'):'')+(sound&&!sound.failed?ico('sound',sound.on?'sound':'mute',soundLabel()):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
  pins.innerHTML='';numbers.innerHTML='';strip.innerHTML=''
  floor.hidden=gl&&!st.grid
  if(atMap())renderMap()
@@ -162,6 +163,7 @@ async function load(){
   const pixels=await readNight(asset('noche.webp')).catch(e=>{console.warn(e);return null})
   view=new Viewer(canvas,crest,st,project,renderer,pixels)
  }catch(err){console.error(err);gl=false;canvas.hidden=true;st.flat=true}
+ if(gl)openLink()
  render()
  if(!gl)note('WebGL 2 no está disponible. Se ha activado la vista simplificada.')
  requestAnimationFrame(()=>requestAnimationFrame(()=>{$('#loader').style.opacity=0;setTimeout(()=>$('#loader')?.remove(),500)}))
@@ -193,11 +195,65 @@ function renderSeats(){
  if(!isEye())return
  const change=btn('home',I('left',16)+'Sectores','pill back')
  const selector='<div class="eyeheading"><strong>'+side(l,s)+' · '+code(l,s)+'</strong><span>Fila '+r+'</span>'+select('eyeSeat',seats.map(c=>[c,'Butaca '+c]),activeSeat(),'Cambiar vista de butaca')+'</div>'
- strip.innerHTML=change+selector
+ const saved=compared.length
+ strip.innerHTML=change+selector+btn('compare',I('compare',17)+'<span>Comparar</span>'+(saved?'<b>'+saved+'</b>':''),'pill','aria-label="Comparar esta butaca con otra'+(saved?', '+saved+(saved===1?' guardada':' guardadas'):'')+'"')+ico('share','share','Compartir esta butaca','pill shareSeat')
  const hint='<div class="hint">'+I('orbit',18)+'Arrastra para mirar · Pulsa otra butaca para cambiar</div>'
  const info='<div class="amount"><div>'+groupLabel()+'</div><small>'+seats.length+' × '+euros(cost(l,s))+' <span>·</span> <b>'+euros(groupPrice())+'</b></small></div>'
  dock.innerHTML=hint+'<div class="dock seatsdock">'+info+'<div class="actions">'+btn('backSeats',I('seat',19)+'Cambiar asientos','secondary')+btn('summary','Resumen','primary',off(!fullGroup()))+'</div></div>'
  announceSeat()
+}
+// Comparación: hasta tres butacas, con la foto de lo que se ve desde cada una.
+const compared=[],most=3
+const seatId=p=>[p.event,p.l,p.s,p.row,p.focus].join('/')
+function keepSeat(){
+ const {l,s,row,seats,focus,n}=st,p={l,s,row,seats:[...seats],focus:activeSeat(),n,event:st.event}
+ p.id=seatId(p);p.photo=view.photo(640,420)
+ const {x,y,z}=place(l,s,row,p.focus)
+ p.away=Math.round(Math.hypot(x,y,z));p.price=cost(l,s)
+ const at=compared.findIndex(q=>q.id===p.id)
+ if(at>=0)compared[at]=p
+ else{compared.push(p);if(compared.length>most)compared.shift()}
+}
+function compare(){
+ const cheap=Math.min(...compared.map(p=>p.price)),close=Math.min(...compared.map(p=>p.away)),many=compared.length>1
+ const here=isEye()?seatId({...st,focus:activeSeat()}):''
+ const cards=compared.map((p,i)=>'<article><img src="'+p.photo+'" alt="Vista desde el sector '+code(p.l,p.s)+', fila '+p.row+', butaca '+p.focus+'"><div class="between"><h3>'+side(p.l,p.s)+' · '+code(p.l,p.s)+'</h3><strong>'+euros(p.price)+'</strong></div><p>'+(p.eventName?p.eventName+' · ':'')+'Fila '+p.row+' · Butaca '+p.focus+'</p><p>'+(many&&p.price===cheap&&compared.some(q=>q.price>cheap)?'<mark>La más barata</mark>':'')+(many&&p.away===close&&compared.some(q=>q.away>close)?'<mark>La más cercana</mark>':'')+'A '+p.away+' m del centro</p><div class="actions">'+(p.id===here?'<span class="here">'+I('eye',16)+'Estás aquí</span>':btn('compareGo','Sentarme aquí','secondary','data-i="'+i+'"'))+ico('compareDrop','trash','Quitar de la comparación','circle','data-i="'+i+'"')+'</div></article>').join('')
+ const free=compared.length<most?'<article class="slot">'+btn('compareMore',I('plus',22)+(many?'Añadir otra butaca':'Elegir otra butaca'),'')+'</article>':''
+ pop('compare','Comparar butacas','<div class="cards">'+cards+free+'</div>',many?'Lo que se ve de frente desde cada una':'Elige otra butaca y pulsa de nuevo «Comparar»')
+}
+function sitAt({l,s,seats,focus,row,n}){
+ dialog.close()
+ Object.assign(st,{n,level:-1,max:highest,l,s,row,seats:[...seats],focus})
+ choose(focus,row,l,s)
+}
+// En el móvil se abre el menú de compartir; en el ordenador se copia el enlace.
+async function share(button){
+ const url=address(venue.route,encode({...st,minutes:venue.sun?st.sun.minute:null}))
+ const title=venue.name+' · Sector '+code(st.l,st.s)+', fila '+st.row
+ if(navigator.share&&matchMedia('(pointer:coarse)').matches){
+  try{await navigator.share({title,url});return}
+  catch(e){if(e.name==='AbortError')return}
+ }
+ try{
+  await navigator.clipboard.writeText(url)
+  if(dialog.open&&button)button.innerHTML=I('check',18)+'Copiado'
+  else note('Enlace copiado: abre esta misma vista')
+  say('Enlace copiado')
+ }catch{
+  pop('share','Compartir esta butaca','<p>Copia este enlace. Abre esta misma vista.</p><input id="seatLink" readonly aria-label="Enlace a la butaca" value="'+url.replace(/&/g,'&amp;')+'">')
+  $('#seatLink').select()
+ }
+}
+// Un enlace compartido abre directamente la vista desde la butaca.
+function openLink(){
+ const text=location.hash.slice(1)
+ if(!text.includes('asiento='))return
+ const p=decode(text)
+ if(!p)return note('Ese enlace no lleva a una butaca disponible.')
+ Object.assign(st,{l:p.l,s:p.s,row:p.row,seats:p.seats,focus:p.seats[0],n:p.seats.length,mode:'eye',grid:false})
+ if(p.minutes!=null&&venue.sun)dial.go(p.minutes)
+ view.chairs.setDetail(p.l,p.s)
+ paint();view.update()
 }
 function announceSeat(){
  const {s,l,row,focus,sun}=st
@@ -217,6 +273,7 @@ function fallbackMap(){
 }
 function paint(hi=[],over=null){
  if(!view||atMap())return
+ view.chairs.full=isEye()&&st.crowd
  view.chairs.paint(st.row,st.seats,hi,isEye()||st.grid,over);view.draw()
 }
 function fly(ms,kind=''){
@@ -450,7 +507,7 @@ function summary(){
  let cols=[['Sector',code(l,s)],['Fila',r],['Butaca'+(n>1?'s':''),st.seats.join(', ')]]
  ticket+='<div class="ticketdata">'+cols.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')+'</div>'
  ticket+='<div class="between"><span>'+n+(n===1?' entrada':' entradas')+' × '+euros(cost(l,s))+'</span><strong>'+euros(groupPrice())+'</strong></div>'
- pop('summary','Tu selección',ticket+'<div class="notice">'+I('info',19)+'<p>Simulación sin reserva ni pago. Las vistas y los precios son orientativos.</p></div><div class="actions">'+btn('edit','Cambiar','secondary')+btn('save',I('save',18)+'Guardar resumen','primary')+'</div>')
+ pop('summary','Tu selección',ticket+'<div class="notice">'+I('info',19)+'<p>Simulación sin reserva ni pago. Las vistas y los precios son orientativos.</p></div><div class="actions">'+btn('share',I('share',18)+'Compartir','secondary')+btn('save',I('save',18)+'Guardar','primary')+'</div>')
 }
 function save(){
  const {l,s,row:r,n}=st
@@ -491,6 +548,7 @@ document.addEventListener('click',async e=>{
    st.roof=st.display=st.screens=true;view.screens(true)
    view.aimRoof(true,true);fly(810);render();break
   case 'light':dial.go(dark()?dayTime:nightTime);say(dark()?'De noche, con las luces encendidas':'De día');break
+  case 'crowd':st.crowd=!st.crowd;paint();render();say(st.crowd?'Gradas con público':'Gradas vacías');$('#controls [data-action=crowd]')?.focus({preventScroll:true});break
   case 'sound':sound.toggle();say(sound.on?'Sonido ambiente activado':'Sonido ambiente silenciado');break
   case 'media':openMedia();break
   case 'videoFile':$('#videoFile').click();break
@@ -529,6 +587,11 @@ document.addEventListener('click',async e=>{
   case 'backSeats':changeView(false);break
   case 'summary':summary();break
   case 'save':save();break
+  case 'compare':keepSeat();render();compare();break
+  case 'compareGo':sitAt(compared[+i]);break
+  case 'compareMore':dialog.close();changeView(false);break
+  case 'compareDrop':compared.splice(+i,1);if(compared.length)compare();else dialog.close();if(isEye())render();break
+  case 'share':share(b);break
   case 'edit':dialog.close();changeView(false);break
  }
 })
