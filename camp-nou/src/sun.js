@@ -1,4 +1,4 @@
-import {clamp,place,levels,layout,portal,eyeHeight,soffit,wrap,N,occupied} from './layout.js'
+import {clamp,place,layout,blocks,key,apart,portal,eyeHeight,soffit,occupied} from './layout.js'
 
 // Centro y azimut del eje hacia Gol Sud, estimados a partir de las esquinas
 // del campo de OpenStreetMap (vía 35815805). X apunta a Gol Sud y Z a Tribuna.
@@ -110,17 +110,17 @@ export function sunnyIntervals(p,schedule){
 }
 const cachedSeats=new Map()
 export function sectorPoints(l,s){
- const key=l*100+s
- if(!cachedSeats.has(key)){
+ const id=key(l,s)
+ if(!cachedSeats.has(id)){
   const a=[]
-  for(let r=1;r<=levels[l].rows;r++)for(let c=1;c<=layout[l][s].cols;c++){
+  for(let r=1;r<=layout[l][s].rows;r++)for(let c=1;c<=layout[l][s].cols;c++){
    if(portal(l,s,r,c))continue
    const {x,y,z}=place(l,s,r,c)
    a.push({x,y,z,r,c})
   }
-  cachedSeats.set(key,a)
+  cachedSeats.set(id,a)
  }
- return cachedSeats.get(key)
+ return cachedSeats.get(id)
 }
 export function dayShare(l,s,sun){
  if(sun.night)return 'Noche'
@@ -133,19 +133,16 @@ export function dayShare(l,s,sun){
 // y con la luz indicada. Se busca en el mismo bloque antes de cambiar de zona.
 export function lightAlternative({l,s,n,sun},lit,allowed){
  if(sun.night)return null
- const order=[...new Set([l,1,0,2,3,4])]
- for(let i=0;i<N;i++){
-  const side=wrap(s+(i%2?(i+1)/2:-i/2))
-  for(const tier of order){
-   if(tier===l&&side===s||!allowed(tier,side))continue
-   const seats=sectorPoints(tier,side)
-   let run=0,prev
-   for(const p of seats){
-    if(!prev||prev.r!==p.r||prev.c!==p.c-1)run=0
-    prev=p
-    if(receivesSun(p,sun)!==lit||occupied(tier,side,p.r,p.c)){run=0;continue}
-    if(++run>=n)return {l:tier,s:side}
-   }
+ const {u,first}=layout[l][s],order=[...new Set([l,1,0,2,3,4])]
+ // Primero lo más cercano a lo largo del anillo, por tramos de un sector.
+ const far=p=>Math.round(apart(p.u,u))*1000+order.indexOf(p.l)*100+Math.abs(p.first-first)+apart(p.u,u)
+ for(const p of blocks.filter(p=>!(p.l===l&&p.s===s)&&allowed(p.l,p.s)).map(p=>[far(p),p]).sort((a,b)=>a[0]-b[0]).map(a=>a[1])){
+  let run=0,prev
+  for(const q of sectorPoints(p.l,p.s)){
+   if(!prev||prev.r!==q.r||prev.c!==q.c-1)run=0
+   prev=q
+   if(receivesSun(q,sun)!==lit||occupied(p.l,p.s,q.r,q.c)){run=0;continue}
+   if(++run>=n)return {l:p.l,s:p.s}
   }
  }
  return null

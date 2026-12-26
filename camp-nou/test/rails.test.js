@@ -5,7 +5,7 @@ import test from 'node:test'
 const key=(x,y,z)=>Math.floor(x/2)+','+Math.floor(y/2)+','+Math.floor(z/2)
 const hash=new Map()
 for(const {l,s,cols} of layout.flat()){
- for(let r=1;r<=levels[l].rows;r++)for(let c=1;c<=cols;c++){
+ for(let r=1;r<=layout[l][s].rows;r++)for(let c=1;c<=cols;c++){
   if(portal(l,s,r,c))continue
   const p=place(l,s,r,c)
   // Caja local conservadora que engloba asiento, respaldo y herrajes.
@@ -42,7 +42,7 @@ for(const {id,name} of levels)test('Separación física de todas las barandillas
 test('La cámara queda bajo los voladizos incluso en la última fila',()=>{
  for(const [lower,upper] of [[0,1],[1,3],[3,4],[4,2]]){
   const {edge,lip,end}=soffit(upper)
-  for(const block of layout[lower]){
+  for(const block of layout[lower].filter(p=>p.first+p.rows===levels[lower].rows)){
    const last=block.rowsData.at(-1)
    assert.ok(last.d+.31<end)
    if(last.d+.31>edge)assert.ok(last.y+1.24+.32<lip)

@@ -7,7 +7,7 @@ globalThis.document={createElement:()=>({getContext:()=>fake(),set width(v){},ge
 const {Group}=await import('three')
 const {structure}=await import('../src/shell.js')
 const {canopy}=await import('../src/canopy.js')
-const {levels,layout,place,portal,N,axes}=await import('../src/layout.js')
+const {blocks,tread,place,portal,axes}=await import('../src/layout.js')
 const {probes}=await import('../src/noche.js')
 const out=process.argv[2],bowl=new Group(),roof=new Group()
 structure(bowl,null);canopy(roof,null,null)
@@ -23,12 +23,12 @@ for(const [name,root] of [['grada',bowl],['cubierta',roof]])root.traverse(o=>{
 })
 // Los respaldos de cada fila, como una tira: dan color y sombra a la luz rebotada.
 const pos=[],col=[],ix=[]
-for(const {s,l,cols} of layout.flat())for(let r=1;r<=levels[l].rows;r++){
+for(const {s,l,cols,rows,vip} of blocks)for(let r=1;r<=rows;r++){
  for(let c=1;c<=cols;c+=3){
   const e=Math.min(cols,c+2)
   if(portal(l,s,r,c)||portal(l,s,r,e))continue
   const a=place(l,s,r,c),b=place(l,s,r,e),n=pos.length/3,h=.26
-  const rgb=l>=2&&l!==3?[.035,.05,.30]:[.42,.012,.02]
+  const rgb=l===2||l===4?[.035,.05,.30]:[.42,.012,.02]
   for(const [q,k,y,d] of [[a,1,.40,.03],[b,-1,.40,.03],[b,-1,.86,.21],[a,1,.86,.21]]){pos.push(q.x+q.tx*h*-k*-1+q.nx*d,q.y+y,q.z+q.tz*h*-k*-1+q.nz*d);col.push(...rgb)}
   ix.push(n,n+1,n+2,n,n+2,n+3)
  }
@@ -37,7 +37,7 @@ parts.push({root:'butacas',kind:'',opacity:1,n:pos.length/3,t:ix.length,p:write(
 // Puntos donde se mide la luz que recibe una butaca: por arriba, por delante y por detrás.
 const pp=[],pi=[]
 for(const {l,r,u} of probes()){
- const {d,y}=layout[l][0].rowsData[r-1],a=axes(u,d),e=.04
+ const {d,y}=tread(l,r),a=axes(u,d),e=.04
  for(const [h,k,A,B] of [[.62,-.02,[a.tx,0,a.tz],[a.nx,0,a.nz]],[.70,-.03,[-a.tx,0,-a.tz],[0,1,0]],[.66,.29,[a.tx,0,a.tz],[0,1,0]]]){
   const n=pp.length/3,c=[a.x+a.nx*k,y+h,a.z+a.nz*k]
   for(const [i,j] of [[-1,-1],[1,-1],[0,1]])pp.push(...c.map((v,q)=>v+A[q]*i*e+B[q]*j*e))

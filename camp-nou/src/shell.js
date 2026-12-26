@@ -1,4 +1,4 @@
-import {N,levels,layout,soffit} from './layout.js'
+import {N,levels,layout,aisles,soffit} from './layout.js'
 import {P,tint,batch,ledTexture} from './materials.js'
 import {Color} from 'three'
 import {pitch} from './pitch.js'
@@ -51,17 +51,16 @@ export function structure(scene,crest){
   let d1=base+rows*depth,y1=h+rise*(rows-1)
   for(let i=0;i<rows;i++){
    let d=base+i*depth,y=h+rise*i
-   const walk= i===Math.round(rows*.43)&&l<3
+   const walk=l<3&&(i===levels[l].gate||l===1&&i===16)
    const shade=l>=3?.78:i>rows-5?.7:.97
    const edge=walk?'#616579':'#434960',back=walk?'#555f72':'#202436'
    ring(d,y,d+depth,y,[tint(edge,shade),tint(edge,shade),tint(back,shade),tint(back,shade)],{n:N*4})
    if(i>0)ring(d,y-rise,d,y,'#2c3044',{n:N*4})
   }
-  for(let s=0;s<N;s++){
-   const j=s+.5
-   for(let i=0;i<rows;i++){
+  for(const aisle of aisles[l]){
+   const {u:j,lo:a,hi:b}=aisle
+   for(let i=aisle.from;i<=aisle.to;i++){
     const d=base+i*depth,y=h+rise*i
-    const a=layout[l][s].aisle,b=layout[l][(s+1)%N].aisle
     const v=j-a+.003,u=j+b-.003
     const p=(s,d,y)=>P(s,d,y+.012)
     const col=i>rows-6?'#323956':l===2?'#54628a':'#454e69'
@@ -72,8 +71,8 @@ export function structure(scene,crest){
      wall.quad(p(v,k,y2),p(u,k,y2),p(u,d+depth,y2),p(v,d+depth,y2),col)
     }
    }
-   if(s%2===0&&l<3){
-    const {a,b,d,y}=opening(l,s)
+   if(aisle.gate){
+    const {a,b,d,y}=opening(l,aisle)
     for(let i=0;i<4;i++){
      let x=d+i*depth,z=y+i*rise+.037
      wall.quad(P(a,x,z),P(b,x,z),P(b,x+depth,z),P(a,x+depth,z),['#202438','#202438','#0b0d1e','#0b0d1e'])
@@ -84,6 +83,8 @@ export function structure(scene,crest){
     wall.quad(P(j-.04,back-.08,u-.05),P(j+.04,back-.08,u-.05),P(j+.04,back-.08,u+.13),P(j-.04,back-.08,u+.13),'#69cfa9')
    }
   }
+  // Pasillo ante los sectores que empiezan más arriba.
+  for(const p of layout[l])if(p.first)wall.band(p.base-depth,p.h-rise+.008,p.base,p.h-rise+.008,['#6d7286','#6d7286','#565b70','#565b70'],{n:Math.ceil((p.b-p.a)*8),start:p.a,end:p.b})
   for(const rail of barriers(l))wall.beam(rail.a,rail.b,rail.width,rail.color)
   if(l>0){
    const {bottom,lip,edge,end}=soffit(l)

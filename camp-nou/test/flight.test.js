@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {flight,arrive,ease,sitDown} from '../src/flight.js'
-import {levels,place,layout,portal,eyeHeight,numberHeight} from '../src/layout.js'
+import {place,layout,find,portal,eyeHeight,numberHeight} from '../src/layout.js'
 import {newSection,frameSection,zoomSection} from '../src/section-camera.js'
 const V=(x,y,z)=>new T.Vector3(x,y,z),up=V(0,1,0)
 const look=(p,q)=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(p,q,up))
@@ -36,9 +36,9 @@ test('El easing tiene una aceleración, una frenada y velocidad nula en los extr
  }
 })
 for(const [name,yaw,pitch,d,fov] of [['3D',Math.PI-.235,.68,465,40],['3D girado',-.82,.49,465,30],['2D',0,Math.PI*.5-.0001,1150,13]]){
- test('La trayectoria desde '+name+' es continua hasta los extremos de los 240 sectores',()=>{
+ test('La trayectoria desde '+name+' es continua hasta los extremos de todos los sectores',()=>{
   const a=overview(yaw,pitch,d,fov)
-  for(const {l,s,cols} of layout.flat())for(const [r,c] of [[1,2],[levels[l].rows,cols-2]]){
+  for(const {l,s,cols} of layout.flat())for(const [r,c] of [[1,2],[layout[l][s].rows,cols-2]]){
    const b=seated(place(l,s,r,c)),move=arrive(a,b)
    let last=a
    const horizontal=a.p.clone().sub(b.p)
@@ -79,7 +79,7 @@ test('Al acercarse a una fila, su punto de referencia avanza en línea recta en 
 test('El recorrido entra por el óculo sin tocar las pantallas',()=>{
  const a=overview(.21,.94,342,58)
  for(const dist of [1.9,3.8,7.1,10.2]){
-  const b=front(place(1,0,20,10),dist)
+  const b=front(place(1,find('335').s,4,10),dist)
   const move=flight(a,b)
   for(let i=0;i<=300;i++){
    const {p}=move(i/300)
@@ -99,9 +99,9 @@ function label(p){
  return V(p.x+p.nx*.176,p.y+numberHeight,p.z+p.nz*.176)
 }
 for(const [w,h,box] of screens){
- test('Cámara frontal y todas las butacas encuadradas en los 240 sectores a '+w+' × '+h,()=>{
+ test('Cámara frontal y todas las butacas encuadradas en todos los sectores a '+w+' × '+h,()=>{
   for(const {l,s,cols,code} of layout.flat()){
-   const rows=levels[l].rows
+   const rows=layout[l][s].rows
    const camera=frameSection(l,s,w,h,box,newSection())
    const first=place(l,s,1,(cols+1)*.5),last=place(l,s,rows,(cols+1)*.5)
    const start=screenPoint(camera,V(first.x,first.y,first.z),h)
@@ -122,13 +122,13 @@ for(const [w,h,box] of screens){
  })
  test('Enfoque frontal de cualquier fila completa a '+w+' × '+h,()=>{
   for(const {l,s,cols,code} of layout.flat()){
-   for(let row=1;row<=levels[l].rows;row++){
+   for(let row=1;row<=layout[l][s].rows;row++){
     const camera=frameSection(l,s,w,h,box,{...newSection(),row})
     const a=screenPoint(camera,label(place(l,s,row,1)),h)
     const b=screenPoint(camera,label(place(l,s,row,cols)),h)
     assert.ok(a.x>b.x&&a.x<w*.5&&b.x>-w*.5)
     assert.ok(Math.abs(b.y-a.y)<.06*h)
-    assert.ok(a.x-b.x>.69*w,'Fila demasiado pequeña en '+[code,row])
+    assert.ok(a.x-b.x>.8*w*(cols-1)/(cols+1.6),'Fila demasiado pequeña en '+[code,row])
     assert.ok(Math.abs(a.x+b.x)<.07*w,'Fila descentrada en '+[code,row])
    }
   }
@@ -147,9 +147,9 @@ test('El zoom conserva la butaca bajo el cursor sin cambiar el punto de vista',(
   assert.deepEqual(a.q,b.q)
  }
 })
-test('El vuelo por los 240 sectores parte del encuadre actual y se detiene en la butaca pulsada',()=>{
+test('El vuelo por todos los sectores parte del encuadre actual y se detiene en la butaca pulsada',()=>{
  for(const [w,h,box] of screens.slice(0,2))for(const {l,s,cols} of layout.flat()){
-  const rows=levels[l].rows
+  const rows=layout[l][s].rows
   for(const [r,c,look] of [[1,1,newSection()],[rows,cols,{...newSection(),row:rows}],[rows,1,{...newSection(),yaw:.17,tilt:.09}]]){
    const seat=place(l,s,r,c),eye=seated(seat)
    if(look.yaw){

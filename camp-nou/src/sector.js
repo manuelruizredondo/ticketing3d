@@ -1,5 +1,5 @@
 import {icon as I} from './icons.js'
-import {layout,place,cost,occupied,levels,code,side,options,portal,clamp} from './layout.js'
+import {layout,place,cost,occupied,code,side,options,portal,clamp} from './layout.js'
 import {sectorPoints,receivesSun,exposure,lightAlternative} from './sun.js'
 import {timeControls} from './sundial.js'
 
@@ -11,7 +11,7 @@ const coords=(r,c)=>r*256+c
 // de respaldo solo se construye si el navegador no ofrece WebGL 2.
 export function sectorPlan(el,st,{group,showTip,hideTip,choose,allowed,go,selector,quantity,webgl,view,paint,clearHover,overSeat,say}){
  const {l,s,n}=st
- const {cols}=layout[l][s],rows=levels[l].rows,price=cost(l,s)
+ const {cols,rows}=layout[l][s],price=cost(l,s)
  const points=sectorPoints(l,s),cells=new Map()
  const seats=[],can=new Set()
  let active=null,preview=[],zoom=1
@@ -62,7 +62,7 @@ export function sectorPlan(el,st,{group,showTip,hideTip,choose,allowed,go,select
    if(!el.contains(link)||st.sun!==sun)return
    const other=lightAlternative(st,!lit,allowed)
    if(!other)return
-   const {l,s}=other,where=side(s)+' · '+code(l,s)+' · '+levels[l].name
+   const {l,s}=other,where=side(l,s)+' · '+code(l,s)+' · '+layout[l][s].name
    const how=lit?'sombra':'sol'
    link.className='lightLink '+(lit?'shadeLink':'')
    link.innerHTML=I(lit?'shade':'sun',15)+'Ver '+how+' en '+code(l,s)+I('right',13)

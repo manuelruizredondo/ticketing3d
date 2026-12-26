@@ -1,12 +1,12 @@
 import {Vector3,Matrix4,Quaternion} from 'three'
-import {levels,layout,axes,point,place,clamp} from './layout.js'
+import {layout,key,place,clamp} from './layout.js'
 
 const V=(x,y,z)=>new Vector3(x,y,z),up=V(0,1,0)
 const edges=new Map()
 function bounds(l,s){
- const key=l*100+s
- if(edges.has(key))return edges.get(key)
- const {cols}=layout[l][s],{rows}=levels[l],v=[]
+ const id=key(l,s)
+ if(edges.has(id))return edges.get(id)
+ const {cols,rows}=layout[l][s],v=[]
  // Puntos extremos de los respaldos y de los asientos, incluidos los
  // laterales de cada fila en los sectores de esquina.
  for(let r=1;r<=rows;r++){
@@ -16,7 +16,7 @@ function bounds(l,s){
     V(p.x+.26*p.nx,p.y+.94,p.z+.26*p.nz))
   }
  }
- edges.set(key,v)
+ edges.set(id,v)
  return v
 }
 export function newSection(){
@@ -25,28 +25,29 @@ export function newSection(){
 // En los córners el recorrido de los pasillos se desvía hasta 18° de
 // la normal de una butaca. La cámara debe quedar en la prolongación del
 // eje entre las filas extremas para que ambas queden centradas.
-function sectionAxis(s,base,depth,rows,row){
- if(row)return axes(s,base+(row-.5)*depth)
- const [x0,z0]=point(s,base+.5*depth)
- const [x1,z1]=point(s,base+(rows-.5)*depth)
+function sectionAxis(l,s,row){
+ const {cols,rows}=layout[l][s],mid=(cols+1)/2
+ if(row)return place(l,s,row,mid)
+ const {x:x0,z:z0}=place(l,s,1,mid),{x:x1,z:z1}=place(l,s,rows,mid)
  const length=Math.hypot(x1-x0,z1-z0)
  const nx=(x1-x0)/length,nz=(z1-z0)/length
  return {x:(x0+x1)/2,z:(z0+z1)/2,nx,nz,tx:-nz,tz:nx}
 }
 export function frameSection(l,s,w,h,box,look){
- const {rows,h:base,rise,depth,base:d}=levels[l]
- const {cols}=layout[l][s],vip=l>=3
+ const {rows,cols,h:base,rise,depth,vip:palco,rowsData}=layout[l][s]
+ // Los sectores de pocas filas se encuadran por su anchura.
+ const vip=palco||rows<10
  const row=look.row
  const index=row?row-1:(rows-1)*.5
- const {x,z,nx,nz,tx,tz}=sectionAxis(s,d,depth,rows,row)
+ const {x,z,nx,nz,tx,tz}=sectionAxis(l,s,row)
  const target=V(x,base+.55+index*rise,z)
  const aw=Math.max(100,w-(row?52:16)),ah=Math.max(90,box.bottom-box.top-20)
  const ratio=aw/ah,land=clamp((ratio-.64)/1.42,0,1)
  // Ningún ángulo de la maqueta se arrastra al abrir el bloque.
  const angle=look.yaw
  const slope=(row?.205:vip?.27:.24-(l===0?.31:l===1?.365:.38)*land)+look.tilt+.27*Math.max(0,Math.abs(angle)-.26)
- const span=vip?cols*.645:rows*depth
- const dist=row?cols*layout[l][s].rowsData[row-1].spacing*.98:vip?span*.78:span*(1.17+.28*(1-land))
+ const span=vip?cols*rowsData[0].spacing:rows*depth
+ const dist=row?cols*rowsData[row-1].spacing*.98:vip?span*.78:span*(1.17+.28*(1-land))
  const side=dist*Math.sin(angle),front=dist*Math.cos(angle)
  // Cámara siempre dentro de la envolvente del estadio, delante del bloque.
  const p=V(x-nx*front+tx*side,clamp(target.y+dist*slope,base+1.65,52),z-nz*front+tz*side)

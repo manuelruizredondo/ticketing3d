@@ -2,11 +2,12 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import shape from './butaca.js'
 import {chairMap} from './daylight.js'
-import {levels,layout,place,portal,occupied,N} from './layout.js'
+import {levels,layout,blocks,key as idOf,place,portal,occupied} from './layout.js'
 import {artwork,spotify} from './materials.js'
 const obj=new T.Object3D(),gold=new T.Color('#ffb505'),blue=new T.Color('#2262df'),red=new T.Color('#d80538')
 const orig=new T.Color()
 const blocked=new T.Color('#3f465d'),lit=new T.Color('#fff092'),glowing=new T.Color(3.2,1.9,.05)
+const most=Math.max(...blocks.map(p=>p.rows*p.cols))
 const monogram=[
  ['1111111','1111111','1100000','1100000','1111110','1111110','1100000','1100000','1100000'],
  ['0111110','1111111','1100011','1100000','1100000','1100000','1100011','1111111','0111110'],
@@ -23,28 +24,30 @@ function mosaic(crest){
  ctx.fillText('M É S   Q U E',320,79,634)
  ctx.fillText('U N   C L U B',320,219,634)
  const slogan=ctx.getImageData(0,0,640,288).data
- return function(p){
+ return function(p,part){
+  // Fila contada desde el borde de la grada.
+  const row=p.r+part.first
   let x,y,buffer=badges
-  if(p.z>0&&Math.abs(p.x)<36&&(p.l!==0||p.r>=20)){
+  if(p.z>0&&Math.abs(p.x)<36&&(p.l!==0||row>=20)){
    // 71 m de ancho. Las tres iniciales se componen con butacas enteras.
    // Cada letra ocupa un sector y los dos pasillos quedan entre letras.
    x=.5-p.x/71.6
-   if(p.l===1&&p.r>=21){
+   if(p.l===1&&row>=21){
     if(Math.abs(p.x)>32.8)return null
     if(Math.abs(p.x)>31.65)return orig.set('#17132f')
-    const letters=monogram[p.s-23],row=30-p.r
-    if(letters&&row>=0&&row<9&&letters[row][6-Math.floor((p.c-4)/2)]==='1')return orig.set('#0d0e25')
+    const letters=monogram[Number(part.code)-305],line=30-row,first=(part.cols-14)>>1
+    if(letters&&line>=0&&line<9&&letters[line][6-Math.floor((p.c-1-first)/2)]==='1')return orig.set('#0d0e25')
     return orig.set('#ffca18')
    }
-   y=p.l===2?.37*(25-p.r)/24:p.l===4?.374+(3-p.r)*.006:p.l===3?.391+(3-p.r)*.007:p.l===1?.545+.321*(20-p.r)/19:.876+.124*(26-p.r)/6
+   y=p.l===2?.37*(25-row)/24:p.l===4?.374+(3-row)*.006:p.l===3?.391+(3-row)*.007:p.l===1?.545+.321*(20-row)/19:.876+.124*(26-row)/6
    x*=288
   }else if(p.l===1&&Math.abs(p.x)>60&&Math.abs(p.z)<17){
    x=450+p.z*Math.sign(p.x)*288/31
    if(x<306||x>594)return null
-   y=(32-p.r)/31
+   y=(32-row)/31
   }else if(p.l===1&&p.z<0&&Math.abs(p.x)<44){
    x=(.5+p.x/86)*640
-   y=(32-p.r)/31
+   y=(32-row)/31
    buffer=slogan
   }else return null
   let a=Math.floor(x),b=Math.round(y*287)
@@ -159,45 +162,45 @@ function plaques(){
  }
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- g.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array(2*1100),2))
+ g.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array(2*most),2))
  g.setIndex(idx)
  const m=new T.MeshBasicMaterial({map,alphaTest:.5,color:'#bebfc5',transparent:true,depthWrite:false,side:T.DoubleSide})
  m.forceSinglePass=true
  m.onBeforeCompile=shader=>{
   shader.vertexShader='attribute vec2 cell;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=(vMapUv+cell)*.125;')
  }
- const mesh=new T.InstancedMesh(g,m,1100)
+ const mesh=new T.InstancedMesh(g,m,most)
  mesh.frustumCulled=false
  return mesh
 }
 // Numeración sobre la superficie de los respaldos. Comparte las matrices
 // de las butacas y el búfer de profundidad, también durante el vuelo.
 function seatNumbers(){
- const map=artwork(1024,512,(c,w,h)=>{
+ const map=artwork(1024,1024,(c,w,h)=>{
   c.textAlign='center';c.textBaseline='middle'
   c.font='900 91px Arial';c.lineJoin='round'
-  for(let i=0;i<32;i++){
+  for(let i=0;i<64;i++){
    const x=(i%8+.5)*128,y=(Math.floor(i/8)+.5)*128
-   const label=i===30?'×':i===31?'–':String(i+1)
+   const label=i===62?'×':i===63?'–':String(i+1)
    c.strokeStyle='#061331d5';c.lineWidth=11;c.strokeText(label,x,y+4,116)
-   c.fillStyle=i>=30?'#bbc2d3':'white';c.fillText(label,x,y+4,116)
+   c.fillStyle=i>=62?'#bbc2d3':'white';c.fillText(label,x,y+4,116)
   }
  })
  const g=new T.PlaneGeometry(.292,.219,8,4)
  const pos=g.attributes.position
  for(let i=0;i<pos.count;i++)pos.setXYZ(i,-pos.getX(i),.66+pos.getY(i),shape.numero.plegado[i]-.006)
- g.setAttribute('digit',new T.InstancedBufferAttribute(new Float32Array(2*1100),2))
+ g.setAttribute('digit',new T.InstancedBufferAttribute(new Float32Array(2*most),2))
  const mat=new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false,opacity:0})
  mat.forceSinglePass=true
  mat.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
-   vec2 px=fwidth(vMapUv)*vec2(8.,4.);
+   vec2 px=fwidth(vMapUv)*8.;
    diffuseColor.a*=1.-smoothstep(.15,.295,max(px.x,px.y));
   `)
-  shader.vertexShader='attribute vec2 digit;\n'+shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=(vMapUv+digit)*vec2(.125,.25);')
+  shader.vertexShader='attribute vec2 digit;\n'+shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=(vMapUv+digit)*.125;')
  }
- const result=new T.InstancedMesh(g,mat,1100)
+ const result=new T.InstancedMesh(g,mat,most)
  result.frustumCulled=false;result.renderOrder=3
  return result
 }
@@ -212,7 +215,7 @@ export class Seating{
   this.scene=scene
   this.groups=new Map()
   const mark=mosaic(crest)
-  const count=layout.reduce((t,arr,i)=>t+arr.reduce((k,p)=>k+p.cols,0)*levels[i].rows,0)
+  const count=blocks.reduce((t,p)=>t+p.cols*p.rows,0)
   const mat=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
   mat.userData.context=true
   const far=lowChair(),near=nearChair()
@@ -223,27 +226,28 @@ export class Seating{
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
   const gains=[1,.94,.87,1.25,1.21]
   for(let l of [0,1,2,3,4]){
-   const rows=levels[l].rows
-   for(let s=0;s<N;s++){
-    const block=layout[l][s],key=l*N+s,start=index
-    for(let r=1;r<=rows;r++){
-     let odds=[.025,.095+.49*Math.pow(r/rows,2),.9+.08*r/rows,0,0][l]
+   const {rows}=levels[l]
+   for(const block of layout[l]){
+    const {s,first}=block,start=index
+    for(let r=1;r<=block.rows;r++){
+     const row=first+r
+     let odds=[.025,.095+.49*Math.pow(row/rows,2),.9+.08*row/rows,0,0][l]
      for(let c=1;c<=block.cols;c++){
       if(portal(l,s,r,c))continue
       const p=place(l,s,r,c)
       const val=rnd()
-      let f=gains[l]*(.81+.35*rnd())*(l>=3?1:r>=rows-5?.67:.97)
+      let f=gains[l]*(.81+.35*rnd())*(l>=3?1:row>=rows-5?.67:.97)
       if(l===2)f*=1.24
       f*=.91+.14*Math.cos(.51*p.u)
-      let col=mark(p)
-      if(!col)col=orig.set(l>=3?(l===3?'#911343':'#223699'):val<odds?(rnd()<.7?'#153db2':'#242477'):(rnd()<.6?'#eb113b':'#c70a35'))
+      let col=mark(p,block)
+      if(!col)col=orig.set(block.vip?(l!==4?'#911343':'#223699'):val<odds?(rnd()<.7?'#153db2':'#242477'):(rnd()<.6?'#eb113b':'#c70a35'))
       else f*=1.59
       this.ids[index]=r*256+c
-      night?.seat(l,r,p.u,this.light,index)
+      night?.seat(l,row,p.u,this.light,index)
       m.setMatrixAt(index,matrix(p));m.setColorAt(index,col.multiplyScalar(f));index++
      }
     }
-    this.groups.set(key,{start,end:index,l,s,factor:1})
+    this.groups.set(idOf(l,s),{start,end:index,l,s,factor:1})
    }
   }
   // Compartimos los buffers originales, pero cada sector tiene su propio
@@ -265,8 +269,8 @@ export class Seating{
   this.colors=m.instanceColor.array.slice()
 
   this.detail=new T.Group();scene.add(this.detail)
-  this.near=lamps(1100)
-  const part=(data,mat)=>{const m=new T.InstancedMesh(attachLight(piece(data),this.near),mat,1100);m.userData.lit=true;m.frustumCulled=false;return m}
+  this.near=lamps(most)
+  const part=(data,mat)=>{const m=new T.InstancedMesh(attachLight(piece(data),this.near),mat,most);m.userData.lit=true;m.frustumCulled=false;return m}
   const shell=plastic({metalness:0,roughness:.36,side:T.DoubleSide},'plastico')
   this.seats=part(shape.respaldo,shell)
   this.pans=part(shape.asiento,shell)
@@ -277,8 +281,8 @@ export class Seating{
   this.pans.instanceColor=this.seats.instanceColor
   this.plates=plaques()
   this.numbers=seatNumbers()
-  this.previewColors=new Float32Array(1100*3)
-  this.realColors=new Float32Array(1100*3)
+  this.previewColors=new Float32Array(most*3)
+  this.realColors=new Float32Array(most*3)
   this.blend=0
   this.detail.add(this.seats,this.pans,this.arms,this.steel,this.plates,this.numbers)
   const ao=artwork(96,144,c=>{
@@ -287,7 +291,7 @@ export class Seating{
    c.fillStyle=g;c.fillRect(0,0,96,144)
   })
   const geometry=new T.PlaneGeometry(.732,.775);geometry.rotateX(-Math.PI/2);geometry.translate(0,.018,0)
-  this.contact=new T.InstancedMesh(geometry,new T.MeshBasicMaterial({map:ao,transparent:true,opacity:.78,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),1100)
+  this.contact=new T.InstancedMesh(geometry,new T.MeshBasicMaterial({map:ao,transparent:true,opacity:.78,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),most)
   this.contact.frustumCulled=false;this.detail.add(this.contact)
   this.detail.visible=false
   const sun=this.sun=new T.DirectionalLight('#fff8ec',2.03)
@@ -331,7 +335,7 @@ export class Seating{
  }
  mark(l,s,r,c,ready){
   this.clearMark()
-  const {mesh,start,end}=this.groups.get(l*N+s)
+  const {mesh,start,end}=this.groups.get(idOf(l,s))
   const index=this.ids.indexOf(r*256+c,start)
   if(index<0||index>=end||!mesh.visible)return
   const old=new T.Color()
@@ -351,7 +355,7 @@ export class Seating{
   }
  }
  setDetail(l=-1,s=0){
-  const id=l<0?-1:l*N+s
+  const id=l<0?-1:idOf(l,s)
   if(this.detailKey===id)return
   if(l<0)for(const b of this.groups.values())b.mesh.geometry=b.far
   if(this.detailKey>=0)this.groups.get(this.detailKey).mesh.visible=true
@@ -366,7 +370,7 @@ export class Seating{
   this.key.position.set(-focus.nx*20,13,-focus.nz*20)
   this.pickables.length=0
   let k=0
-  for(let r=1;r<=levels[l].rows;r++)for(let c=1;c<=layout[l][s].cols;c++){
+  for(let r=1;r<=layout[l][s].rows;r++)for(let c=1;c<=layout[l][s].cols;c++){
    if(portal(l,s,r,c))continue
    let p=place(l,s,r,c)
    p.busy=occupied(l,s,r,c)
@@ -419,8 +423,8 @@ export class Seating{
   this.pickables.forEach((p,i)=>{
    p.free=can.has(p.r*256+p.c)
    p.color=p.busy?sold:!p.free?noGroup:!tint?p.original:sunny(p)?sunSeat:shadeSeat
-   const id=p.busy?30:!p.free?31:p.c-1
-   digit.setXY(i,id%8,3-Math.floor(id/8))
+   const id=p.busy?62:!p.free?63:p.c-1
+   digit.setXY(i,id%8,7-Math.floor(id/8))
   })
   digit.needsUpdate=true
  }

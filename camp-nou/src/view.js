@@ -1,6 +1,6 @@
 import {frameSection,newSection,limitView,zoomSection} from './section-camera.js'
 import * as T from 'three'
-import {N,TAU,place,point,eyeHeight,levels,layout,clamp,wrap} from './layout.js'
+import {N,TAU,place,point,locate,eyeHeight,levels,layout,clamp,wrap} from './layout.js'
 import {flight,smooth,ease,arrive,sitDown} from './flight.js'
 import {canopy} from './canopy.js'
 import {daylight,sky,lightRig} from './daylight.js'
@@ -318,7 +318,8 @@ export class Viewer{
    this.bloom=new UnrealBloomPass(new T.Vector2(this.w,this.h),.42,.55,1.02)
    this.composer.addPass(new RenderPass(this.scene,this.camera));this.composer.addPass(this.bloom);this.composer.addPass(new OutputPass())
   }
-  this.bloom.strength=.42*(1-this.state.sun.day)
+  // Al elegir butaca se atenúa: el anillo de ledes queda junto a la primera fila.
+  this.bloom.strength=.42*(1-this.state.sun.day)*mix(.2,1,this.amount.context.value)
   this.composer.render()
  }
  screen(v){
@@ -358,8 +359,7 @@ export class Viewer{
      let m=(ax-v.x)**2+(az-v.z)**2
      if(m<best && m<2.1){
       best=m
-      const s=wrap(k)
-      answer={l,s,r:i,c:clamp(Math.ceil((1-delta)*layout[l][s].cols),1,layout[l][s].cols)}
+      answer=locate(l,i,k-.5+delta)
      }
     }
    }

@@ -32,7 +32,7 @@ const SPACES = [
     img: '/portada/estadio.webp',
     size: [1200, 768],
     alt: 'Spotify Camp Nou de noche visto desde una butaca, con el anillo de luz y las gradas rojas',
-    text: 'El estadio reformado, con 240 sectores. De noche con sus luces o de día: mira el campo desde tu butaca y consulta si te dará el sol.',
+    text: 'El estadio reformado, con los sectores del plano oficial. De noche con sus luces o de día: mira el campo desde tu butaca y consulta si te dará el sol.',
     cta: 'Entrar en el estadio',
   },
 ];

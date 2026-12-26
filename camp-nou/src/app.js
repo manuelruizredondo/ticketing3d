@@ -7,7 +7,7 @@ import {readNight} from './noche.js'
 import {Ambience} from './sonido.js'
 import {P} from './materials.js'
 import {icon as I} from './icons.js'
-import {areas,levels,zone,wrap,clamp,place,side,occupied,proposal,nearest,code,cost,sectors} from './layout.js'
+import {areas,levels,layout,blocks,zone,wrap,clamp,place,side,occupied,proposal,nearest,code,cost,find,near,apart} from './layout.js'
 const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q))
 const canvas=$('#scene'),root=$('#viewer'),dialog=$('#modal'),dock=$('#dock'),pins=$('#pins'),numbers=$('#numbers'),strip=$('#strip'),floor=$('#floor'),tip=$('#tip')
 const spot=$('#spot')
@@ -15,7 +15,8 @@ const today=barcelonaNow().date
 const summer=Number(today.slice(0,4))+(today.slice(5)>'06-21'?1:0)+'-06-21'
 // El estadio se abre de noche, con las luces encendidas.
 const nightTime=22*60+30,dayTime=17*60
-const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,l:1,s:24,seats:[],row:1,focus:null,flat:false,exterior:false,screens:true,max:345,level:-1,grid:false}
+const prices=blocks.map(p=>p.price),lowest=Math.floor(Math.min(...prices)/5)*5,highest=Math.max(...prices)
+const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,l:1,s:5,seats:[],row:1,focus:null,flat:false,exterior:false,screens:true,max:highest,level:-1,grid:false}
 let view,drag,renderer,hover,toastTimer,zoneHover,reference=0,gl=true,tour=null,plan=null
 const dial=setupSun(st,()=>{
  view?.setSun(st.sun)
@@ -47,7 +48,7 @@ const btn=(a,t,cls='',attrs='')=>'<button data-action="'+a+'" class="'+cls+'" '+
 const ico=(a,i,t,cls='circle',attrs='')=>btn(a,I(i),cls,'title="'+t+'" aria-label="'+t+'" '+attrs)
 const off=x=>x?'disabled':''
 const allowed=(l,s)=>(st.level<0||l===st.level)&&cost(l,s)<=st.max
-const filtered=()=>st.level!==-1||st.max<345
+const filtered=()=>st.level!==-1||st.max<highest
 const atMap=()=>st.mode==='map'
 const isEye=()=>st.mode==='eye'
 const activeSeat=()=>st.focus??st.seats[0]
@@ -55,12 +56,14 @@ const groupPrice=()=>cost(st.l,st.s)*st.seats.length
 const fullGroup=()=>st.seats.length===st.n
 function say(t){$('#live').textContent=t}
 function note(t){const e=$('#toast');clearTimeout(toastTimer);e.textContent=t;e.hidden=false;toastTimer=setTimeout(()=>e.hidden=true,3200)}
-function minLevel(s){
- let arr=levels.filter(a=>allowed(a.id,s))
- return arr.sort((a,b)=>a.price[zone(s)]-b.price[zone(s)])[0]?.id
+// Sector más barato de una zona, el más centrado de los que tienen ese precio.
+// El córner se representa con el que queda entre Lateral y Gol Sud.
+function cheapest(z){
+ const u=z===4?7:z*12
+ return blocks.filter(p=>p.zone===z&&allowed(p.l,p.s)).sort((a,b)=>a.price-b.price||apart(a.u,u)-apart(b.u,u))[0]
 }
 function highlight(){
- view?.chairs.filter(allowed,(l,s)=>zoneHover!==undefined?zone(s)===zoneHover&&l===minLevel(s):(l===hover?.l&&s===hover?.s))
+ view?.chairs.filter(allowed,(l,s)=>zoneHover!==undefined?zone(l,s)===zoneHover&&l===cheapest(zoneHover)?.l:(l===hover?.l&&s===hover?.s))
  view?.draw()
 }
 const countHTML=()=>'<div class="counter">'+ico('less','minus','Quitar una entrada','',off(st.n<=1))+'<b aria-live="polite">'+st.n+'</b>'+ico('more','plus','Añadir una entrada','',off(st.n>=6))+'</div>'
@@ -99,9 +102,9 @@ function renderMap(){
   return
  }
  let panels=[0,1,2,3].map(z=>{
-  let l=minLevel(z*12)
-  if(l==null)return ''
-  return '<div class="anchor" data-z="'+z+'"><svg width="1" height="1" aria-hidden="true"><line x1="0" y1="0" x2="0" y2="0"/></svg><i class="dot"></i>'+btn('area','<strong>'+areas[z]+'</strong><span>Desde <b>'+euros(cost(l,z*12))+'</b></span>','tag','data-z="'+z+'"')+'</div>'
+  const p=cheapest(z)
+  if(!p)return ''
+  return '<div class="anchor" data-z="'+z+'"><svg width="1" height="1" aria-hidden="true"><line x1="0" y1="0" x2="0" y2="0"/></svg><i class="dot"></i>'+btn('area','<strong>'+areas[z]+'</strong><span>Desde <b>'+euros(p.price)+'</b></span>','tag','data-z="'+z+'"')+'</div>'
  }).join('')
  pins.innerHTML=gl?panels:''
  const hint=!gl||st.flat?'Elige un sector para ver todas sus butacas':'Arrastra para girar · Pulsa un sector para ver sus butacas'
@@ -171,21 +174,21 @@ function groupLabel(){
 }
 function renderPlan(){
  const {l,s}=st
- const sectorsHere=sectors.filter(k=>allowed(l,k)).sort((a,b)=>code(l,a)-code(l,b))
- const sector=select('sector',sectorsHere.map(k=>[k,side(k)+' · '+code(l,k)]),s,'Sector')
- const tier=select('tier',levels.filter(e=>allowed(e.id,s)).map(e=>[e.id,e.name]),l,'Grada')
+ const sectorsHere=layout[l].filter(p=>allowed(l,p.s))
+ const sector=select('sector',sectorsHere.map(p=>[p.s,p.side+' · '+p.code]),s,'Sector')
+ const tier=select('tier',levels.filter(e=>layout[e.id].some(p=>allowed(e.id,p.s))).map(e=>[e.id,e.name]),l,'Grada')
  plan=sectorPlan(floor,st,{group:availableGroup,showTip,hideTip:()=>tip.hidden=true,choose,allowed,go,selector:sector+tier,quantity:countHTML(),webgl:gl,view,paint,clearHover,overSeat,say})
- say(side(s)+', sector '+code(l,s)+', '+levels[l].rows+' filas. Elige una butaca.')
+ say(side(l,s)+', sector '+code(l,s)+', '+layout[l][s].rows+' filas. Elige una butaca.')
 }
 function moveSector(dir){
- const list=sectors.filter(k=>allowed(st.l,k)).sort((a,b)=>code(st.l,a)-code(st.l,b))
+ const list=layout[st.l].map(p=>p.s).filter(s=>allowed(st.l,s))
  if(list.length>1)go(st.l,list[wrap(list.indexOf(st.s)+dir,list.length)])
 }
 function renderSeats(){
  const {l,s,row:r,seats}=st
  if(!isEye())return
  const change=btn('home',I('left',16)+'Sectores','pill back')
- const selector='<div class="eyeheading"><strong>'+side(s)+' · '+code(l,s)+'</strong><span>Fila '+r+'</span>'+select('eyeSeat',seats.map(c=>[c,'Butaca '+c]),activeSeat(),'Cambiar vista de butaca')+'</div>'
+ const selector='<div class="eyeheading"><strong>'+side(l,s)+' · '+code(l,s)+'</strong><span>Fila '+r+'</span>'+select('eyeSeat',seats.map(c=>[c,'Butaca '+c]),activeSeat(),'Cambiar vista de butaca')+'</div>'
  strip.innerHTML=change+selector
  const hint='<div class="hint">'+I('orbit',18)+'Arrastra para mirar · Pulsa otra butaca para cambiar</div>'
  const info='<div class="amount"><div>'+groupLabel()+'</div><small>'+seats.length+' × '+euros(cost(l,s))+' <span>·</span> <b>'+euros(groupPrice())+'</b></small></div>'
@@ -194,18 +197,18 @@ function renderSeats(){
 }
 function announceSeat(){
  const {s,l,row,focus,sun}=st
- say(side(s)+', sector '+code(l,s)+', fila '+row+', butaca '+focus+', '+momentLabel(sun)+', '+seatLight(st)+', '+euros(groupPrice()))
+ say(side(l,s)+', sector '+code(l,s)+', fila '+row+', butaca '+focus+', '+momentLabel(sun)+', '+seatLight(st)+', '+euros(groupPrice()))
 }
 function updateZoneLight(){
  for(const el of $$('.anchor button')){
-  const s=+el.dataset.z*12,l=minLevel(s)
-  if(l!=null)el.title='Sector '+code(l,s)+' · '+dayShare(l,s,st.sun)
+  const p=cheapest(+el.dataset.z)
+  if(p)el.title='Sector '+p.code+' · '+dayShare(p.l,p.s,st.sun)
  }
 }
 function fallbackMap(){
  floor.innerHTML='<div class="basic"><img alt="Interior del estadio" src="'+image('campo')+'"><div>'+areas.map((a,z)=>{
-  const s=z===4?6:z*12,l=minLevel(s)
-  return l==null?'':btn('area',a+' · '+euros(cost(l,s)),'pill','data-z="'+z+'"')
+  const p=cheapest(z)
+  return !p?'':btn('area',a+' · '+euros(p.price),'pill','data-z="'+z+'"')
  }).join('')+'</div></div>'
 }
 function paint(hi=[],over=null){
@@ -407,24 +410,24 @@ function help(){
    ['screen','Pantallas','Elige un vídeo local para reproducirlo en bucle y sin sonido en los tres videomarcadores.']
   ]:[])
  ]
- pop('help','Cómo elegir tus entradas',guidance.map(([ico,title,text])=>'<section>'+I(ico,24)+'<div><h3>'+title+'</h3><p>'+text+'</p></div></section>').join('')+'<div class="notice">'+I('info',19)+'<p>Demostración independiente del futuro estadio. Las vistas, la numeración, la disponibilidad y los precios son simulados. No se emiten entradas ni se realizan cobros.</p></div>')
+ pop('help','Cómo elegir tus entradas',guidance.map(([ico,title,text])=>'<section>'+I(ico,24)+'<div><h3>'+title+'</h3><p>'+text+'</p></div></section>').join('')+'<div class="notice">'+I('info',19)+'<p>Demostración independiente del futuro estadio. La numeración de las dos primeras gradas es la del plano oficial. Las vistas, la disponibilidad y los precios son simulados. No se emiten entradas ni se realizan cobros.</p></div>')
 }
 function list(){
  const desc=['Junto a la línea de banda','Detrás de la portería sur','En la banda de los banquillos','Detrás de la portería norte','Vista diagonal del campo']
  const rows=areas.map((a,z)=>{
-  let s=z===4?6:z*12,l=minLevel(s)
-  if(l==null)return ''
-  return btn('area','<div class="zonepic z'+z+'"><i></i></div><span class="data"><b>'+a+'</b><small>'+desc[z]+'</small></span><span class="cost"><small>Desde</small>'+euros(cost(l,s))+'</span>'+I('right',17),'entry','data-z="'+z+'"')
+  const p=cheapest(z)
+  if(!p)return ''
+  return btn('area','<div class="zonepic z'+z+'"><i></i></div><span class="data"><b>'+a+'</b><small>'+desc[z]+'</small></span><span class="cost"><small>Desde</small>'+euros(p.price)+'</span>'+I('right',17),'entry','data-z="'+z+'"')
  }).join('')
  pop('zones','Elige una zona','<div class="entries">'+rows+'</div><div class="between"><small>Precio por entrada · Simulación</small>'+btn('filters',I('filter',17)+'Filtros','pill')+'</div>',st.n+(st.n===1?' entrada':' entradas juntas'))
 }
 function area(z){
- const s=z===4?6:z*12,l=minLevel(s)
- if(l!==undefined)go(l,s)
+ const p=cheapest(z)
+ if(p)go(p.l,p.s)
 }
 function filters(){
  const levelsUI=[[-1,'Todas'],...levels.map(l=>[l.id,l.name])]
- pop('filters','Filtros','<div class="between"><label for="price">Máximo por entrada</label><b id="money">'+euros(st.max)+'</b></div><input id="price" type="range" min="45" max="345" step="5" value="'+st.max+'"><div class="between"><small>45 €</small><small>345 €</small></div><h3>Grada</h3><div class="choices">'+levelsUI.map(([i,t])=>btn('opt',t,'pill','data-l="'+i+'" aria-pressed="'+(i===st.level)+'"')).join('')+'</div><div class="actions">'+btn('clear','Limpiar','secondary')+btn('apply','Aplicar filtros','primary')+'</div>')
+ pop('filters','Filtros','<div class="between"><label for="price">Máximo por entrada</label><b id="money">'+euros(st.max)+'</b></div><input id="price" type="range" min="'+lowest+'" max="'+highest+'" step="5" value="'+st.max+'"><div class="between"><small>'+euros(lowest)+'</small><small>'+euros(highest)+'</small></div><h3>Grada</h3><div class="choices">'+levelsUI.map(([i,t])=>btn('opt',t,'pill','data-l="'+i+'" aria-pressed="'+(i===st.level)+'"')).join('')+'</div><div class="actions">'+btn('clear','Limpiar','secondary')+btn('apply','Aplicar filtros','primary')+'</div>')
  document.querySelector('#price').oninput=updateFilters
  updateFilters()
 }
@@ -432,7 +435,7 @@ function updateFilters(){
  let max=+$('#price').value
  let l=+$('.choices [aria-pressed=true]').dataset.l
  $('#money').textContent=euros(max)
- let total=areas.filter((a,z)=>levels.some(e=>(l===-1||l===e.id)&&e.price[z]<=max)).length
+ let total=areas.filter((a,z)=>blocks.some(p=>p.zone===z&&(l===-1||l===p.l)&&p.price<=max)).length
  let apply=$('[data-action=apply]')
  apply.textContent=total?(total===1?'Ver 1 zona':'Ver '+total+' zonas'):'Sin zonas'
  apply.disabled=!total
@@ -440,7 +443,7 @@ function updateFilters(){
 function summary(){
  if(!fullGroup()||atMap())return
  let {l,s,row:r,n}=st
- let ticket='<div class="ticketimage"><img alt="Fachada del Spotify Camp Nou" src="'+image('fachada')+'"><div><b>Spotify Camp Nou</b><span>'+side(s)+' · '+levels[l].name+'</span></div></div>'
+ let ticket='<div class="ticketimage"><img alt="Fachada del Spotify Camp Nou" src="'+image('fachada')+'"><div><b>Spotify Camp Nou</b><span>'+side(l,s)+' · '+layout[l][s].name+'</span></div></div>'
  ticket+='<div class="ticketSun">'+I(st.sun.night?'moon':seatLight(st)==='En sombra'?'shade':'sun',18)+momentLabel(st.sun)+' · '+st.seats.map(c=>'N.º '+c+' '+seatLight(st,c).toLowerCase()).join(' · ')+'</div>'
  let cols=[['Sector',code(l,s)],['Fila',r],['Butaca'+(n>1?'s':''),st.seats.join(', ')]]
  ticket+='<div class="ticketdata">'+cols.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')+'</div>'
@@ -449,7 +452,7 @@ function summary(){
 }
 function save(){
  const {l,s,row:r,n}=st
- const text=['SPOTIFY CAMP NOU','Resumen de la selección','',side(s)+' · '+levels[l].name,'Sector '+code(l,s)+' · Fila '+r,groupLabel(),momentLabel(st.sun)+' · Barcelona',...st.seats.map(c=>'Butaca '+c+' · '+seatLight(st,c)),n+' × '+euros(cost(l,s))+' = '+euros(groupPrice()),'','Simulación. Este resumen no es una entrada ni confirma una reserva.'].join('\n')
+ const text=['SPOTIFY CAMP NOU','Resumen de la selección','',side(l,s)+' · '+layout[l][s].name,'Sector '+code(l,s)+' · Fila '+r,groupLabel(),momentLabel(st.sun)+' · Barcelona',...st.seats.map(c=>'Butaca '+c+' · '+seatLight(st,c)),n+' × '+euros(cost(l,s))+' = '+euros(groupPrice()),'','Simulación. Este resumen no es una entrada ni confirma una reserva.'].join('\n')
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}))
  a.download='Camp-Nou-'+code(l,s)+'-fila-'+r+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
@@ -513,7 +516,7 @@ document.addEventListener('click',async e=>{
   case 'filters':filters();break
   case 'opt':
    $$('.choices button').forEach(x=>x.setAttribute('aria-pressed',x===b));updateFilters();break
-  case 'clear':$('#price').value=345;$('.choices button').click();break
+  case 'clear':$('#price').value=highest;$('.choices button').click();break
   case 'apply':
    st.level=+$('.choices [aria-pressed=true]').dataset.l;st.max=+$('#price').value
    dialog.close();clearHover();render();break
@@ -530,7 +533,12 @@ document.addEventListener('click',async e=>{
 document.addEventListener('fullscreenchange',()=>{render();view?.size()})
 document.addEventListener('change',e=>{
  const k=+e.target.value
- if(e.target.id==='tier')go(k,st.s)
+ if(e.target.id==='tier'){
+  const {u}=layout[st.l][st.s],p=near(k,u)
+  // La grada elegida puede tener este lado fuera del precio máximo.
+  const to=allowed(k,p.s)?p:layout[k].filter(q=>allowed(k,q.s)).sort((a,b)=>apart(a.u,u)-apart(b.u,u))[0]
+  go(k,to.s)
+ }
  if(e.target.id==='sector')go(st.l,k)
  if(e.target.id==='eyeSeat'){clearHover();st.focus=k;dial.refresh();announceSeat();fly(365,'hop')}
 })
@@ -548,10 +556,10 @@ function showTip(x,y,t){
  tip.style.top=(y<78?y+20:y-tip.offsetHeight-19)+'px'
 }
 function markZone(z){
- const s=z===4?6:z*12,l=minLevel(s)
- if(l===undefined)return
+ const p=cheapest(z)
+ if(!p)return
  const rect=$('.tag[data-z="'+z+'"]').getBoundingClientRect()
- showTip(rect.x,rect.y,'Sector '+code(l,s)+' · '+levels[l].name+' <b>'+dayShare(l,s,st.sun)+'</b>')
+ showTip(rect.x,rect.y,'Sector '+p.code+' · '+p.name+' <b>'+dayShare(p.l,p.s,st.sun)+'</b>')
 }
 function overSeat(p,x,y){
  const {l,s,r,c}=p
@@ -578,10 +586,10 @@ function pointAt(x,y){
  if(atMap()){
   if(hover?.s!==p.s||hover?.l!==p.l){
    hover=p;highlight()
-   $$('.tag').forEach(e=>e.classList.toggle('hit',+e.dataset.z===zone(p.s)))
+   $$('.tag').forEach(e=>e.classList.toggle('hit',+e.dataset.z===zone(p.l,p.s)))
   }
   const {l,s}=p
-  showTip(x,y,side(s)+' · Sector '+code(l,s)+' · '+levels[l].short+' <b>'+dayShare(l,s,st.sun)+' · '+euros(cost(l,s))+'</b>')
+  showTip(x,y,side(l,s)+' · Sector '+code(l,s)+' · '+layout[l][s].short+' <b>'+dayShare(l,s,st.sun)+' · '+euros(cost(l,s))+'</b>')
  }else overSeat(p,x,y)
 }
 const pointers=new Map()
@@ -685,7 +693,7 @@ function runTour(){
  clearHover()
  root.classList.add('touring')
  for(const e of root.children)if(e.id!=='tour')e.inert=true
- Object.assign(st,{flat:false,exterior:true,max:345,level:-1,n:2});view.screens(st.screens)
+ Object.assign(st,{flat:false,exterior:true,max:highest,level:-1,n:2});view.screens(st.screens)
  Object.assign(view,{yaw:-.19,pitch:-.045,zoom:1.12})
  view.chairs.filter(()=>true,()=>false)
  view.update()
@@ -705,8 +713,9 @@ function runTour(){
    view.yaw=-.19+f*.4;view.pitch=-.045+f*.985;view.zoom=1.12-f*.06;view.update()
    if(sec>2.6)label.textContent='Cubierta panorámica'
   }else if(phase===0){
-   phase=1;go(1,0,20)
-   label.textContent='Lateral · Sector '+code(1,0)+' · Fila '+st.row
+   phase=1
+   const p=find('335');go(p.l,p.s,4)
+   label.textContent='Lateral · Sector '+p.code+' · Fila '+st.row
   }else if(sec>8.95&&sec<10.9&&!view.anim){
    label.textContent=groupLabel()+' · '+euros(groupPrice())
   }else if(sec>=10.9&&phase===1){

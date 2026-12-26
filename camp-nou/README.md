@@ -19,7 +19,7 @@ El directorio `../public/camp-nou` incluye la versión web lista para servir. De
 
 Pulsa la hora en la maqueta o en la vista desde el asiento. El sector se abre con los colores originales del estadio. Activa **Sol y sombra** en la barra inferior para ver la exposición de cada butaca. Elegir un día, escribir una hora o arrastrar el reloj también activa los colores de exposición. Desactiva el interruptor para recuperar los colores originales sin cambiar la hora. **Ahora** usa la fecha y hora locales de Barcelona. Las butacas naranjas reciben sol directo y las azules quedan a la sombra. De noche se encienden el anillo blanco, la galería y las líneas de color. El botón del sol o la luna cambia entre las 17:00 y las 22:30.
 
-La demostración empieza el próximo 21 de junio a las 22:30, con el estadio iluminado. Para comparar sol y sombra pasa al día, pulsa **Lateral** y **Ver sol en 225** o elige la **2.ª grada**. Compara el mediodía con las cinco de la tarde en la fila 10. Cuando todas las localidades disponibles tienen la misma iluminación, se sugiere un sector con otra exposición si hay un grupo libre que cumple los filtros. La propuesta permite revisar el precio y cambiar de sector sin elegir ninguna butaca.
+La demostración empieza el próximo 21 de junio a las 22:30, con el estadio iluminado. Para comparar sol y sombra pasa al día, pulsa **Lateral** y **Ver sol en 233** o elige la **2.ª grada**. Compara el mediodía con las cinco de la tarde en la fila 10. Cuando todas las localidades disponibles tienen la misma iluminación, se sugiere un sector con otra exposición si hay un grupo libre que cumple los filtros. La propuesta permite revisar el precio y cambiar de sector sin elegir ninguna butaca.
 
 Desde el asiento, abre el reloj para consultar el intervalo estimado de sol directo de esa localidad durante el día. El trazo amarillo sobre la escala horaria marca el intervalo. El simulador mantiene el día y la hora al cambiar de vista.
 
@@ -33,6 +33,18 @@ Es una estimación con cielo despejado y la cubierta terminada. La fase real de 
 - Usa **Exterior** para girar alrededor de las terrazas y elige **Fachada** o **Cubierta**. Para volver al estadio abierto pulsa **Elegir zona**.
 - **Recorrido 3D** reproduce una demostración de 24 segundos con una butaca de ejemplo. Sal con **Salir** o Esc. Al elegir tus entradas manualmente, tú decides en qué butaca sentarte.
 - El icono de imagen abre las siete vistas del proyecto facilitadas como referencia.
+
+## Sectores, zonas y precios
+
+Las dos primeras gradas siguen el plano oficial de localidades. Los números crecen en sentido horario desde el extremo sur de Tribuna:
+
+- **1.ª grada:** del 101 al 125 y el 100. A pie de campo, los sectores 20 a 24 en Gol Sud y los palcos 02 a 06 en Tribuna.
+- **2.ª grada:** anillo bajo del 201 al 254 y el 200, con el 000 en el centro de Tribuna; anillo alto del 301 al 358 y el 300. Los separa un pasillo que ocupa la fila 17 de la grada.
+- **3.ª grada y anillos VIP:** el plano los marca en obras y sin numerar. Aquí llevan numeración propia: 4xx, 5xx y 6xx.
+
+En el plano, los sectores de los extremos de Lateral y Tribuna (101, 106, 113, 118 y los de encima) se reparten entre dos categorías. Aquí cuentan enteros como Lateral o Tribuna. El número de butacas por fila es una estimación.
+
+Los precios son simulados. Entre zonas, y entre la primera grada y la segunda, guardan la proporción de los abonos de la temporada 26/27.
 
 ## Vídeo en las pantallas
 
