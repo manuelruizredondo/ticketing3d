@@ -119,19 +119,23 @@ const COLOR = `
   #ifdef ARTE
     vec4 arte=texture2D(arteMap,vArte);
     arte.rgb=pow(arte.rgb,vec3(2.2));
-    diffuseColor.rgb=arte.rgb*shade;
+    diffuseColor.rgb=arte.rgb*shade*(finish.g>0.?.3:1.); // lo que se ilumina solo no recoge apenas luz
   #endif
   vec3 plane=pow(abs(normalize(cross(dFdx(vPlace),dFdy(vPlace)))),vec3(4.));
   plane/=plane.x+plane.y+plane.z;
   float fineScale=kind==1?21.:kind==2?13.:kind==3?15.:kind==5?30.:kind==7?31.:1.;
-  vec3 stretch=kind==4?vec3(4.,.42,4.):kind==6?vec3(9.,.5,9.):vec3(fineScale);
-  vec4 fine=around(vPlace*stretch,plane)-.5;
+  // el arce de First lleva la veta tumbada, a lo largo del avión
+  vec3 grain=kind==8?vPlace.yxz:vPlace;
+  if(kind==8) plane=plane.yxz;
+  vec3 stretch=kind==4||kind==8?vec3(4.,.42,4.):kind==6?vec3(9.,.5,9.):vec3(fineScale);
+  vec4 fine=around(grain*stretch,plane)-.5;
   vec4 broad=around(vPlace.zxy*(kind==2?1.7:4.3),plane.zxy)-.5;
   float relief=0.,dull=0.;
-  if(kind==1){ diffuseColor.rgb*=1.+.62*fine.r+.34*fine.b+.3*broad.b; relief=.00042*(fine.r+.5*fine.b); }
+  if(kind==1){ diffuseColor.rgb*=1.+.4*fine.r+.24*fine.b+.1*broad.b; relief=.00042*(fine.r+.5*fine.b); }
   else if(kind==2){ diffuseColor.rgb*=1.+.95*fine.b+.42*broad.b; relief=.0015*fine.b; }
   else if(kind==3){ diffuseColor.rgb*=1.+.3*fine.g+.16*broad.b; relief=.0004*fine.g; dull=-.16*fine.g; }
   else if(kind==4){ diffuseColor.rgb*=1.+vec3(.62,.8,.95)*fine.a+.12*broad.b; dull=-.12*fine.a; }
+  else if(kind==8){ diffuseColor.rgb*=1.+vec3(.2,.27,.34)*fine.a+.06*broad.b; dull=-.1*fine.a; }
   else if(kind==5){ diffuseColor.rgb*=1.+.035*broad.b; relief=.00005*fine.g; dull=.07*broad.b; }
   else if(kind==6){ diffuseColor.rgb*=1.+.1*fine.a; dull=.2*fine.a; }
   else if(kind==7){ diffuseColor.rgb*=1.+.34*fine.r+.2*fine.b+.12*broad.b; relief=.0003*fine.r; }

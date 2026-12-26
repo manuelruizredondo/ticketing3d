@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { disposeThree, easeInOutCubic, photograph } from './shared.jsx';
+import { disposeThree, easeInOutCubic, hash01, photograph } from './shared.jsx';
 import { belongs, partById, partOf, travel } from './atlasParts.js';
 import { cruiseSky, ghostMaterial, paletteTextures, studioBackdrop, studioEnvironment, textured } from './atlasMaterials.js';
 import { readSeats } from './atlasSeats.js';
@@ -236,10 +236,16 @@ export async function createAtlas(canvas, { onLoad, onProgress = () => {}, onSea
   const seatSets = []; // un conjunto por modelo y cubierta
   {
     const sets = {};
-    for (const x of seatList) (sets[`${x.key}|${x.deck}`] ||= []).push(x);
+    const put = (x) => (sets[`${x.key}|${x.deck}`] ||= []).push(x);
+    for (const x of seatList) {
+      put(x);
+      // almohada en algunas butacas; las de First y Business ya la llevan
+      const n = hash01(`almohada-${x.id}`);
+      if ('WY'.includes(x.cls.id) && n < 0.4) put({ ...x, key: `seat.cojin.${x.cls.id}.${n < 0.2 ? 1 : 2}` });
+    }
     for (const list of Object.values(sets)) {
       seatSets.push({
-        key: list[0].key, group: list[0].deck, part: partOf(list[0].key, list[0].deck), on: false, offset: new THREE.Vector3(), levels: { near: [], mid: [], far: [] },
+        key: list[0].key, extra: list[0].key.startsWith('seat.cojin'), group: list[0].deck, part: partOf(list[0].key, list[0].deck), on: false, offset: new THREE.Vector3(), levels: { near: [], mid: [], far: [] },
         seats: list.map((x) => ({ ...x, M: matrixOf(instancias[x.index][3]), c: new THREE.Vector3(x.x, x.y + 0.65, x.z) })),
       });
     }
@@ -292,6 +298,7 @@ export async function createAtlas(canvas, { onLoad, onProgress = () => {}, onSea
       const to = { near: [], mid: [], far: [] };
       let closest = Infinity;
       for (const x of set.seats) {
+        if (set.extra && state.sit?.id === x.id) continue; // te la quitas al sentarte
         ball.center.copy(x.c).add(set.offset);
         const d = ball.center.distanceTo(camera.position);
         closest = Math.min(closest, d);
@@ -531,7 +538,7 @@ export async function createAtlas(canvas, { onLoad, onProgress = () => {}, onSea
         count++;
       }
     }
-    return THREE.MathUtils.clamp((0.62 * count) / (sum || 1), 0.8, 7);
+    return THREE.MathUtils.clamp((0.52 * count) / (sum || 1), 0.8, 7);
   }
   function cabinLight(seat) {
     const id = `${seat.deck}${Math.round(seat.x / 5)}${seat.z >= 0}`;
@@ -544,7 +551,7 @@ export async function createAtlas(canvas, { onLoad, onProgress = () => {}, onSea
       scene.add(eye);
       const tone = renderer.toneMapping;
       renderer.toneMapping = THREE.NoToneMapping;
-      for (const m of inner) m.emissiveIntensity = 7;
+      for (const m of inner) m.emissiveIntensity = m === mats.solidArte || m === mats.seatArte ? 1 : 7; // las pantallas no alumbran la cabina
       let last = null;
       for (let i = 0; i < 2; i++) {
         for (const m of inner) { m.envMap = last ? last.texture : env.texture; m.envMapIntensity = last ? 1 : 0.35; }
