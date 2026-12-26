@@ -1,0 +1,39 @@
+camp-nou/palau/README.md
+  s_fda1e70b0d1170::t_c318a75abd68da 32-33
+camp-nou/palau/src/contorno.js
+  s_fda1e70b0d1170::t_47309eaf1d543f 1-17
+camp-nou/palau/src/exterior.js
+  s_fda1e70b0d1170::t_ce3f5fb704bd28 2,5
+camp-nou/palau/src/fuera.js
+  s_fda1e70b0d1170::t_ba4eb6f746eed5 3-4,6-7,10-12,15,54-58,98,122-125,132,137-139,142,144,165-166,168-169,171-178,182-223,225-255,270,273-280,282,284-299,310-311
+camp-nou/palau/src/recinto.js
+  s_fda1e70b0d1170::t_819db16ba0e7cb 15-16,18
+camp-nou/src/app.js
+  s_fda1e70b0d1170::t_12ebb0b832d81d 9,93,192,195-196,734,780
+camp-nou/src/exterior.js
+  s_fda1e70b0d1170::t_1174b516393ac7 286
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_fe80705f28c4b8 102,109,249
+public/camp-nou/selector.js
+  s_fda1e70b0d1170::t_7fc33d8c41924a 12
+public/camp-nou/style.css
+  s_fda1e70b0d1170::t_83efa9024b22ea 348
+public/palau/selector.js
+  s_fda1e70b0d1170::t_1c8a2d98115a22 1,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9dec2a5d5dc2ebd889793472943b178200bd2d74",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
