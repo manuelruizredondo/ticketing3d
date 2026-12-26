@@ -1,0 +1,49 @@
+public/a380/a380.json
+  s_fda1e70b0d1170::t_5888c568f8bb2f 1
+src/App.jsx
+  s_fda1e70b0d1170::t_c3c4fca8938437 11,29
+src/AtlasExplorer.jsx
+  s_fda1e70b0d1170::t_864b2e338d6122 5-6,10-12,22,36-45,49-50,56-59,67-74,81,93,95,110,125-183,195-200,202,211,214-223,230,240-247,250-268,272-282,298,342,356,361,364-365
+src/AtlasTickets.jsx
+  s_fda1e70b0d1170::t_5241c01de32afa 1-169
+src/Landing.jsx
+  s_fda1e70b0d1170::t_65ddc17becbcd5 31,34-36,44-45
+src/atlas.css
+  s_fda1e70b0d1170::t_c60b44173d4f22 34,61,64,72,97-184,197-208
+src/atlasMaterials.js
+  s_fda1e70b0d1170::t_d35cfcfad9df22 1-287
+src/atlasScene.js
+  s_fda1e70b0d1170::t_6965403e11b487 7-8,11-14,18-19,22-23,30-34,37,57-59,84-87,89-91,94-95,98-99,102-103,105,107-109,112-114,117-118,120-139,141-144,148-151,156,159-184,189-230,233-234,237-238,241-294,297-298,301,305-309,312-314,317-321,323,327-333,336,338-340,345-347,350-365,367-369,437-584,609-610,643-650,652,654,660-675,685-688,691-693,700-707,711,751-756,760,769-771,782-783,824-842,854,860-861,865,871
+src/atlasSeats.js
+  s_fda1e70b0d1170::t_eec5877dc6fa5b 1-73
+tools/a380/1_exportar.py
+  s_fda1e70b0d1170::t_a1e5382c2228a5 40-42,59,115-118,151-155,169-172,176-177,180-181
+tools/a380/2_detalle.mjs
+  s_fda1e70b0d1170::t_3e7d2a73a38d87 1-106
+tools/a380/3_ocluir.py
+  s_fda1e70b0d1170::t_6d4adfd449f6fc 2-3,6,9-10,16-17,19-20,22-23,26,30,33-34,37-67
+tools/a380/4_ligero.mjs
+  s_fda1e70b0d1170::t_343c0b18b90650 1-3,10-16,21,27-33,36-40,42,51,54-55,57,59,64-65,67-91
+tools/a380/5_texturas.mjs
+  s_fda1e70b0d1170::t_da268e3f8f1f01 1-55
+tools/a380/6_empaquetar.mjs
+  s_fda1e70b0d1170::t_38e6289838ece1 1-3,5,11,13-14,20-28,33-36,39,41-51,53-57,59-61,65,67,75-77,80,82-117,119-124,131-132,134
+tools/a380/package.json
+  s_fda1e70b0d1170::t_c3e49a3f82f564 9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "42969177ae0b7e6c715b1429207c9079c7b39a4d",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
