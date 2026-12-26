@@ -36,10 +36,10 @@ Es una estimación con cielo despejado y la cubierta terminada. La fase real de 
 
 ## Vídeo en las pantallas
 
-Las pantallas reproducen `../public/camp-nou/assets/intro.mp4` (8 minutos, unos 33 MB), que se empieza a descargar al ver las pantallas por primera vez. Para cambiarlo, recorta el vídeo a la proporción de la pantalla, 2,46:1, y quita el audio. Por ejemplo, desde uno de 1920 × 1080:
+Las pantallas reproducen `../public/camp-nou/assets/intro.mp4` (8 minutos, 14 MB), que se empieza a descargar al ver las pantallas por primera vez. Para cambiarlo, recorta el vídeo a la proporción de la pantalla, 2,46:1, y quita el audio. Por ejemplo, desde uno de 1920 × 1080:
 
 ```sh
-ffmpeg -i original.mp4 -an -vf "crop=1920:780:0:232,scale=960:390,format=yuv420p" -c:v libx264 -crf 29 -maxrate 620k -bufsize 2000k -movflags +faststart ../public/camp-nou/assets/intro.mp4
+ffmpeg -i original.mp4 -an -vf "crop=1920:780:0:232,scale=640:260,format=yuv420p" -c:v libx264 -preset slow -crf 31 -maxrate 240k -bufsize 900k -movflags +faststart ../public/camp-nou/assets/intro.mp4
 ```
 
 Si el dispositivo pide reducir el movimiento o ahorrar datos, se muestra el escudo fijo.
