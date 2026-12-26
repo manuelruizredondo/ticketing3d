@@ -1,0 +1,61 @@
+camp-nou/palau/blender/2_exportar.mjs
+  s_fda1e70b0d1170::t_8a5167255cfe52 25,28,33,42-51
+camp-nou/palau/blender/3_luz.py
+  s_fda1e70b0d1170::t_470f18a1a36da7 2,43,85,95
+camp-nou/palau/blender/4_empaquetar.py
+  s_fda1e70b0d1170::t_a65ae00307c7a2 19-21
+camp-nou/palau/blender/generar.sh
+  s_fda1e70b0d1170::t_621ab32637921f 8
+camp-nou/palau/src/daylight.js
+  s_fda1e70b0d1170::t_d933a00826549f 3-4,6-22,36-37,45-51,53,57,72,74-75,79
+camp-nou/palau/src/escenas.js
+  s_fda1e70b0d1170::t_68618950c1bc59 1-297
+camp-nou/palau/src/eventos.js
+  s_fda1e70b0d1170::t_ead84f2a1d7b51 1-44
+camp-nou/palau/src/luzpista.js
+  s_fda1e70b0d1170::t_da4d9b9ed31bd4 10,14,18-24,40-41,44,49,57-59,63,68-69
+camp-nou/palau/src/pitch.js
+  s_fda1e70b0d1170::t_8b2787197aae08 52,97,101-103
+camp-nou/palau/src/recinto.js
+  s_fda1e70b0d1170::t_e8dfb499404213 17-18
+camp-nou/palau/src/shell.js
+  s_fda1e70b0d1170::t_22956cde99a9f3 44-45,47,119,121,124,236-237
+camp-nou/palau/test/eventos.test.js
+  s_fda1e70b0d1170::t_e3d109451b3f02 1-25
+camp-nou/src/aire.js
+  s_fda1e70b0d1170::t_cd15f0666b3fad 77-80
+camp-nou/src/app.js
+  s_fda1e70b0d1170::t_41d4da7f01d39a 12-13,22-28,61,102-103,111-128,159,176-178,239-240,248,252,254,260-261,278-279,518,527,535-536,545,581
+camp-nou/src/enlace.js
+  s_fda1e70b0d1170::t_2995c77240834a 16
+camp-nou/src/eventos.js
+  s_fda1e70b0d1170::t_c1d98ec627f67a 1-4
+camp-nou/src/gente.js
+  s_fda1e70b0d1170::t_7352fbea82ec70 122,124-134,215-222
+camp-nou/src/materials.js
+  s_fda1e70b0d1170::t_e52fae7fdf8f6e 56
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_dc03217267e255 17,57,138,153-155,168-170,178,308,346,369
+public/camp-nou/selector.js
+  s_fda1e70b0d1170::t_41682710459fb9 1,6,12
+public/camp-nou/style.css
+  s_fda1e70b0d1170::t_5b24a84c27b258 805-815
+public/palau/selector.js
+  s_fda1e70b0d1170::t_daa3bb729eea64 1,6,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "730aacbb75f2d782daa9444133cab217845e56d5",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
