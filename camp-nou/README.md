@@ -36,13 +36,17 @@ Es una estimación con cielo despejado y la cubierta terminada. La fase real de 
 
 ## Vídeo en las pantallas
 
-Las pantallas reproducen `../public/camp-nou/assets/intro.mp4` (3,7 MB), que se descarga al ver las pantallas por primera vez. Para cambiarlo, recorta el vídeo a la proporción de la pantalla, 2,46:1, y quita el audio. Por ejemplo, desde uno de 1920 × 1080:
+Las pantallas reproducen `../public/camp-nou/assets/intro.mp4` (8 minutos, unos 33 MB), que se empieza a descargar al ver las pantallas por primera vez. Para cambiarlo, recorta el vídeo a la proporción de la pantalla, 2,46:1, y quita el audio. Por ejemplo, desde uno de 1920 × 1080:
 
 ```sh
-ffmpeg -i original.mp4 -an -vf "crop=1920:780:0:160,scale=1536:624,format=yuv420p" -c:v libx264 -crf 23 -movflags +faststart ../public/camp-nou/assets/intro.mp4
+ffmpeg -i original.mp4 -an -vf "crop=1920:780:0:232,scale=960:390,format=yuv420p" -c:v libx264 -crf 29 -maxrate 620k -bufsize 2000k -movflags +faststart ../public/camp-nou/assets/intro.mp4
 ```
 
-Si el dispositivo pide reducir el movimiento, se muestra el escudo fijo.
+Si el dispositivo pide reducir el movimiento o ahorrar datos, se muestra el escudo fijo.
+
+## Rótulos y estrellas
+
+Desde la butaca, los rótulos luminosos de las gradas se desplazan despacio y de noche se ven estrellas por la abertura. La velocidad está en `animate`, en `src/view.js`; la cantidad y el brillo de las estrellas, en `starfield`, en `src/daylight.js`. En la maqueta los rótulos no se mueven, y con el movimiento reducido tampoco.
 
 Abre **Pantallas** en la barra superior o pulsa el icono del monitor en el móvil. Elige **Elegir vídeo** y selecciona un archivo local compatible con tu navegador. Se recomienda MP4 con H.264. La vista previa se dibuja sobre el videomarcador del estadio. **Ajustar al marco** conserva toda la imagen y **Rellenar pantalla** recorta los bordes sin deformarla.
 

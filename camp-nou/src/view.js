@@ -27,7 +27,9 @@ export class Viewer{
   this.roof=new T.Group()
   this.ground=new T.Group()
   this.scene.add(bowl,this.roof,this.ground)
-  this.blocked=occlusion(structure(bowl,crest))
+  const solid=structure(bowl,crest)
+  this.blocked=occlusion(solid)
+  this.banners=[...new Set(solid.map(m=>m.material.map).filter(Boolean))]
   this.boards=canopy(this.roof,lights,crest)
   const night=pixels&&new Night(pixels)
   if(night){
@@ -39,7 +41,7 @@ export class Viewer{
   this.amount=daylight([bowl,this.roof],()=>this.draw())
   this.boards.draw=()=>this.draw()
   this.screens=on=>this.boards.enable(on)
-  if(!reduced.matches)this.boards.club=window.CAMP_ASSETS?.intro||'assets/intro.mp4'
+  if(!reduced.matches&&!navigator.connection?.saveData)this.boards.club=window.CAMP_ASSETS?.intro||'assets/intro.mp4'
   this.screens(state.screens)
   this.facade=exterior(this.scene,lights,crest)
   this.cap=cutaway(this.scene,lights)
@@ -286,11 +288,25 @@ export class Viewer{
   }
   this.sky.position.copy(this.camera.position)
   this.boards.setVisible(this.roof.visible&&(this.preview||this.state.mode==='eye'||this.state.exterior)&&!document.hidden)
+  this.animate(t)
   if(this.chairs.step(t))this.draw()
   if(this.glowing())this.glow()
   else this.r.render(this.scene,this.camera)
   if(done)done()
   if((!this.anim?.kind||this.anim.kind==='focus')&&!this.preview)this.project(this)
+ }
+ // Los rótulos de las gradas pasan muy despacio, a medio metro por segundo, y las
+ // estrellas titilan. Solo desde la butaca: la maqueta se queda quieta y no gasta.
+ animate(t){
+  if(this.state.mode!=='eye'||reduced.matches||document.hidden)return
+  const dt=Math.min(.1,Math.max(0,(t-(this.clock??t))/1000))
+  this.clock=t
+  this.amount.time.value+=dt
+  for(const map of this.banners)map.offset.x=(map.offset.x+dt*.032)%1
+  const b=this.boards
+  // Con el vídeo en marcha ya se dibuja a cada fotograma.
+  if(b.video&&b.enabled&&b.visible&&!b.paused)return
+  this.alive??=setTimeout(()=>{this.alive=undefined;this.draw()},33)
  }
  // Resplandor de los focos y las líneas de color. Solo de noche y dentro.
  glowing(){return !this.mobile&&this.sky.visible&&this.state.sun.day<.55}

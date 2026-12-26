@@ -77,8 +77,6 @@ export class Boards{
   if(v.paused)v.play().catch(e=>{
    if(this.video!==v||e.name==='AbortError')return
    this.paused=true;this.stopFrame()
-   // Sin reproducción automática se queda el escudo: el principio del vídeo es casi negro.
-   if(!v.own)v.currentTime=v.duration-1
    this.onChange('Pulsa Reproducir para iniciar el vídeo.')
   })
   if(this.frame==null)this.nextFrame()

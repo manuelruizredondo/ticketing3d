@@ -157,7 +157,7 @@ export const chairMap=()=>asset('butaca',false)
 export function daylight(roots,draw){
  asset.ready=draw
  const maps={uConcrete:{value:asset('hormigon')},uGrass:{value:asset('cesped')},uAround:{value:asset('entorno',false)}}
- const amount={value:0,context:{value:1},params:{value:new T.Vector4(0,0,1,0)},up:{value:1},roof:{value:new T.Color(1,1,1)},axis:{value:new T.Vector3(0,1,0)}}
+ const amount={value:0,time:{value:0},context:{value:1},params:{value:new T.Vector4(0,0,1,0)},up:{value:1},roof:{value:new T.Color(1,1,1)},axis:{value:new T.Vector3(0,1,0)}}
  const seen=new Set()
  for(const root of roots)root.traverse(o=>{
   const mat=o.material
@@ -216,6 +216,29 @@ export function daylight(roots,draw){
  })
  return amount
 }
+// Cada celda del cielo guarda como mucho una estrella. Su tamaño se mide en píxeles,
+// para que sea un punto nítido con cualquier zoom, y las bajas se pierden en la luz de la ciudad.
+const starfield=`
+uniform float uTime;
+vec3 hash3(vec3 p){
+ p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);
+ return fract((p.xxy+p.yxx)*p.zyx);
+}
+vec3 starLayer(vec3 dir,float cells,float share,float px,float seed){
+ vec3 a=abs(dir);float face;vec2 uv;
+ if(a.y>=a.x&&a.y>=a.z){face=dir.y>0.?1.:2.;uv=dir.xz/a.y;}
+ else if(a.x>=a.z){face=dir.x>0.?3.:4.;uv=dir.yz/a.x;}
+ else{face=dir.z>0.?5.:6.;uv=dir.xy/a.z;}
+ vec2 cell=floor(uv*cells);
+ vec3 h=hash3(vec3(cell+cells,face*17.+seed)),k=hash3(vec3(cell.yx+cells*3.,face*29.+seed));
+ if(k.x>share)return vec3(0.);
+ vec2 at=(cell+.15+.7*h.xy)/cells;
+ vec3 pos=face<2.5?vec3(at.x,sign(dir.y),at.y):face<4.5?vec3(sign(dir.x),at):vec3(at,sign(dir.z));
+ float power=.045+.16*h.z*h.z+2.2*pow(h.z,22.),r=distance(dir,normalize(pos))/px;
+ float twinkle=1.+.22*sin(uTime*(.7+2.2*k.y)+k.z*40.);
+ return mix(vec3(.70,.82,1.),vec3(1.,.84,.66),k.y*k.y)*power*twinkle*exp(-r*r/(.45+.9*pow(h.z,12.)));
+}
+`
 export function sky(scene,light,ready){
  const texture=new T.TextureLoader().load(window.CAMP_ASSETS?.cielo||'assets/cielo.webp',ready)
  texture.colorSpace=T.SRGBColorSpace
@@ -223,15 +246,18 @@ export function sky(scene,light,ready){
  sphere.material.onBeforeCompile=shader=>{
   shader.uniforms.uSolar=light.params
   shader.uniforms.sunAxis=light.axis
+  shader.uniforms.uTime=light.time
   shader.vertexShader='varying vec3 skyDir;\n'+shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nskyDir=mat3(modelMatrix)*position;')
-  shader.fragmentShader='varying vec3 skyDir;\nuniform vec4 uSolar;\nuniform vec3 sunAxis;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+  shader.fragmentShader='varying vec3 skyDir;\nuniform vec4 uSolar;\nuniform vec3 sunAxis;\n'+starfield+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    float horizon=1.-smoothstep(.48,.608,vMapUv.y);
    vec3 dir=normalize(skyDir);
    float cosine=max(dot(dir,sunAxis),0.);
    vec3 blue=mix(diffuseColor.rgb*1.1+vec3(.028,.045,.089),vec3(.57,.76,.98),.75*horizon);
    vec3 dusk=vec3(.12,.17,.34)+vec3(1.35,.395,.08)*exp(-4.*abs(dir.y))*(.36+.64*cosine);
-   vec3 night=vec3(.030,.066,.150)+vec3(.075,.105,.135)*(1.-smoothstep(0.,.75,dir.y));
+   vec3 night=vec3(.007,.016,.044)+vec3(.050,.076,.112)*(1.-smoothstep(-.05,.72,dir.y));
+   float px=max(length(dFdx(dir)),length(dFdy(dir)));
+   if(uSolar.z<.6)night+=(starLayer(dir,23.,.34,px,1.)+.5*starLayer(dir,47.,.24,px,7.))*smoothstep(.04,.5,dir.y);
    vec3 star=vec3(1.,.93,.74)*(smoothstep(.99993,.999985,cosine)*3.+.16*pow(cosine,55.)+.9*pow(cosine,810.));
    diffuseColor.rgb=mix(night,mix(blue,dusk,uSolar.w)+star,uSolar.z);
   `)
