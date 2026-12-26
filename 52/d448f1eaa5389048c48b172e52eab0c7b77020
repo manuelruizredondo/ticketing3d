@@ -1,0 +1,49 @@
+index.html
+  s_fda1e70b0d1170::t_43a9d86170425c 11
+netlify.toml
+  s_fda1e70b0d1170::t_1ccb734cb2c017 25-30
+public/a380/LICENSE.txt
+  s_fda1e70b0d1170::t_a6a8b19535ba07 1-22
+public/a380/a380.json
+  s_fda1e70b0d1170::t_c54c98caef0696 1
+src/App.jsx
+  s_fda1e70b0d1170::t_4dd4547d81812a 8,11-12,20,29,36
+src/AtlasExplorer.jsx
+  s_fda1e70b0d1170::t_780e72bd47b525 1-238
+src/Landing.jsx
+  s_fda1e70b0d1170::t_18e9fc0011fe70 4,28-37,93
+src/atlas.css
+  s_fda1e70b0d1170::t_92c20c5c5b83f0 1-109
+src/atlasParts.js
+  s_fda1e70b0d1170::t_df00f4c4f9512c 1-287
+src/atlasScene.js
+  s_fda1e70b0d1170::t_e2730dda4c50b9 1-601
+tools/a380/1_exportar.py
+  s_fda1e70b0d1170::t_d6dfca2d9f03f1 1-172
+tools/a380/2_reducir.mjs
+  s_fda1e70b0d1170::t_42d978d25f5099 1-74
+tools/a380/3_ocluir.py
+  s_fda1e70b0d1170::t_9724dce5dd4a58 1-45
+tools/a380/4_empaquetar.mjs
+  s_fda1e70b0d1170::t_4f71d3ca179146 1-90
+tools/a380/README.md
+  s_fda1e70b0d1170::t_766af7ca1069d9 1-35
+tools/a380/package.json
+  s_fda1e70b0d1170::t_c2c599116a946b 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "52d448f1eaa5389048c48b172e52eab0c7b77020",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
