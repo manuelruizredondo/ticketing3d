@@ -2,6 +2,7 @@ import {frameSection,newSection,limitView,zoomSection} from './section-camera.js
 import * as T from 'three'
 import {N,TAU,place,point,locate,eyeHeight,levels,layout,clamp,wrap} from './layout.js'
 import {flight,smooth,ease,arrive,sitDown} from './flight.js'
+import venue from './recinto.js'
 import {canopy} from './canopy.js'
 import {air} from './aire.js'
 import {daylight,sky,lightRig} from './daylight.js'
@@ -16,8 +17,11 @@ import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.j
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
 import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js'
+// De la grada más alta a la más baja.
+const tops=levels.map(p=>p.id).sort((a,b)=>levels[b].h-levels[a].h)
 const V=(x,y,z)=>new T.Vector3(x,y,z), UP=V(0,1,0),look=(p,q)=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(p,q,UP))
 const mix=(a,b,t)=>a+(b-a)*t
+const seen=venue.view
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 export class Viewer{
  constructor(el,crest,state,project,renderer,pixels){
@@ -43,13 +47,12 @@ export class Viewer{
   this.roof.traverse(o=>{o.userData.roof=true})
   this.chairs=new Seating(bowl,crest,night)
   this.amount=daylight([bowl,this.roof],()=>this.draw())
-  // Humo muy leve sobre el césped y polvo en el aire: violeta de noche, dorado de día.
-  this.air=air(this.scene,{time:this.amount.time,solar:this.amount.params},{zone:[62,44,46],puffs:48,size:24,
-   smoke:[[.105,.075,.165],[.075,.070,.060]],dust:[[2.6,2.1,2.9],[2.2,1.8,1.1]]})
+  // Humo muy leve sobre el terreno y polvo en el aire.
+  this.air=air(this.scene,{time:this.amount.time,solar:this.amount.params},seen.air)
   this.airy=0
   this.boards.draw=()=>this.draw()
   this.screens=on=>this.boards.enable(on)
-  if(!reduced.matches&&!navigator.connection?.saveData)this.boards.club=asset('intro.mp4')
+  if(venue.video&&!reduced.matches&&!navigator.connection?.saveData)Object.assign(this.boards,{club:asset(venue.video),clubName:venue.videoName})
   this.screens(state.screens)
   this.facade=exterior(this.scene,lights,crest)
   this.cap=cutaway(this.scene,lights)
@@ -58,7 +61,7 @@ export class Viewer{
   this.haze.density=0
   this.scene.fog=this.haze
   this.ray=new T.Raycaster()
-  this.yaw=Math.PI-.235;this.pitch=this.defaultPitch();this.zoom=1
+  this.yaw=seen.yaw;this.pitch=this.defaultPitch();this.zoom=1
   this.section=newSection();this.viewport={top:100,bottom:600}
   this.pan=0;this.tilt=0;this.closeZoom=1;this.eyeZoom=1;this.slide=0
   this.vec=V(0,0,0);this.frame=0
@@ -115,13 +118,13 @@ export class Viewer{
   const flat=this.state.flat
   const portrait=this.w/this.h<.85
   let a=flat?0:this.yaw,b=flat?Math.PI/2-.0001:this.pitch
-  const t=V(0,28,0),dist=flat?1150:465
+  const t=V(0,seen.aim,0),dist=flat?seen.flat:seen.far
   const p=V(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)).multiplyScalar(dist).add(t)
   const q=look(p,t),inv=q.clone().invert()
   let x0=1,y0=1,x1=-1,y1=-1
   for(let i=0;i<96;i++){
-   for(let [d,h] of [[75.3,52.4],[68,1.3]]){
-    const [x,z]=point(i/2,d)
+   for(let [d,h,at] of seen.rim?seen.rim.slice(i,i+1):seen.outline){
+    const [x,z]=seen.rim?[d,at]:point(i/2,d)
     const v=V(x,h,z).sub(p).applyQuaternion(inv)
     x0=Math.min(x0,v.x/-v.z);x1=Math.max(x1,v.x/-v.z)
     y0=Math.min(y0,v.y/-v.z);y1=Math.max(y1,v.y/-v.z)
@@ -160,29 +163,28 @@ export class Viewer{
   const p=this.seatPose(true).p,radius=Math.hypot(p.x,p.z)
   const base=Math.atan2(p.y-1,radius)*.585
   this.pan=0
-  this.tilt=up?base+Math.atan2(59-p.y,radius):0
+  this.tilt=up?base+Math.atan2(seen.roof-p.y,Math.max(radius,8)):0
   this.eyeZoom=up?.91:1
   if(displays){
-   const angles=[0,2*Math.PI/3,4*Math.PI/3]
-   const points=angles.map(a=>V(51*Math.sin(a),61.3,-45*Math.cos(a)))
-   const far=points.sort((a,b)=>b.distanceToSquared(p)-a.distanceToSquared(p))[0]
-   const d=far.sub(p)
+   // La pantalla de enfrente. En un marcador central, la cara más próxima.
+   const list=seen.screens.map(a=>V(...a)).sort((a,b)=>b.distanceToSquared(p)-a.distanceToSquared(p))
+   const d=(seen.central?list.at(-1):list[0]).sub(p)
    this.pan=Math.atan2(d.x,d.z)-Math.atan2(-p.x,-p.z)
    this.pan=Math.atan2(Math.sin(this.pan),Math.cos(this.pan))
    this.tilt=base+Math.atan2(d.y,Math.hypot(d.x,d.z))
-   this.eyeZoom=this.mobile?1.84:2
+   this.eyeZoom=(seen.central?Math.max(.85,Math.min(seen.screenZoom,d.length()/14)):seen.screenZoom)*(this.mobile?.92:1)
   }
  }
  pose(){
   if(this.preview){
-   const p=V(0,22,12)
+   const p=V(...seen.preview.from),[tall,wide,free]=seen.preview.size
    const panel=document.querySelector('dialog.media[open]')?.getBoundingClientRect()
    const side=this.h<=550&&this.w>this.h
    const top=side?8:this.mobile?68:32
    const bottom=side?this.h-8:(panel?.top??this.h*.53)-18
    const width=side?(panel?.left??this.w*.5)-10:this.w
-   const fov=2*Math.atan(Math.max(.237,.319*this.h/width,.119*this.h/Math.max(100,bottom-top)))*180/Math.PI
-   return {p,q:look(p,V(0,61,-44)),fov,dx:(width-this.w)*.5,dy:(top+bottom-this.h)*.5}
+   const fov=2*Math.atan(Math.max(tall,wide*this.h/width,free*this.h/Math.max(100,bottom-top)))*180/Math.PI
+   return {p,q:look(p,V(...seen.preview.to)),fov,dx:(width-this.w)*.5,dy:(top+bottom-this.h)*.5}
   }
   if(this.state.mode==='map')return this.overview()
   if(this.state.grid)return frameSection(this.state.l,this.state.s,this.w,this.h,this.viewport,this.section)
@@ -281,7 +283,7 @@ export class Viewer{
     const exterior=!!this.state.exterior,inside=kind==='sit'||kind==='plan'
     const sector=inside||a.sector||b.sector
     if(sector)this.blendSection(inside?1-smooth(f,.09,.63):smooth(f,.39,.91))
-    this.lighting(exterior||inside?1:ease(f),exterior&&pose.p.y>53,exterior||inside||pose.p.y<52.6&&f>.55)
+    this.lighting(exterior||inside?1:ease(f),exterior&&pose.p.y>53,exterior||inside||pose.p.y<seen.ceiling+.6&&f>.55)
    }else{
     const k=ease(v),pos=a.p.clone().lerp(b.p,k),q=a.q.clone().slerp(b.q,k)
     if(kind==='turn')pos.y+=Math.sin(Math.PI*k)*.32
@@ -331,11 +333,11 @@ export class Viewer{
    const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4})
    this.composer=new EffectComposer(this.r,target)
    this.composer.setPixelRatio(this.r.getPixelRatio());this.composer.setSize(this.w,this.h)
-   this.bloom=new UnrealBloomPass(new T.Vector2(this.w,this.h),.42,.55,1.02)
+   this.bloom=new UnrealBloomPass(new T.Vector2(this.w,this.h),...seen.bloom)
    this.composer.addPass(new RenderPass(this.scene,this.camera));this.composer.addPass(this.bloom);this.composer.addPass(new OutputPass())
   }
   // Al elegir butaca se atenúa: el anillo de ledes queda junto a la primera fila.
-  this.bloom.strength=.42*(1-this.state.sun.day)*mix(.2,1,this.amount.context.value)
+  this.bloom.strength=seen.bloom[0]*(1-this.state.sun.day)*mix(.2,1,this.amount.context.value)
   this.composer.render()
  }
  screen(v){
@@ -360,7 +362,7 @@ export class Viewer{
   const ray=this.ray.ray
   if(ray.direction.y>=-.025)return
   let best=Infinity,answer=null
-  for(const l of [2,4,3,1,0]){
+  for(const l of tops){
    const level=levels[l],rows=level.rows
    for(let i=rows;i>=1;i--){
     const y=level.h+(i-1)*level.rise+.65
@@ -373,10 +375,8 @@ export class Viewer{
      let delta=clamp(((v.x-a1)*(a2-a1)+(v.z-b1)*(b2-b1))/((a2-a1)**2+(b2-b1)**2),0,1)
      const [ax,az]=point(k-.5+delta,d)
      let m=(ax-v.x)**2+(az-v.z)**2
-     if(m<best && m<2.1){
-      best=m
-      answer=locate(l,i,k-.5+delta)
-     }
+     const hit=m<best&&m<2.1&&locate(l,i,k-.5+delta)
+     if(hit){best=m;answer=hit}
     }
    }
    if(best<.77)break

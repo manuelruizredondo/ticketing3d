@@ -1,16 +1,18 @@
 import {Vector3,Matrix4,Quaternion} from 'three'
-import {layout,key,place,clamp} from './layout.js'
+import venue from './recinto.js'
+import {layout,key,place,span as ends,clamp} from './layout.js'
 
 const V=(x,y,z)=>new Vector3(x,y,z),up=V(0,1,0)
 const edges=new Map()
 function bounds(l,s){
  const id=key(l,s)
  if(edges.has(id))return edges.get(id)
- const {cols,rows}=layout[l][s],v=[]
+ const {rows}=layout[l][s],v=[]
  // Puntos extremos de los respaldos y de los asientos, incluidos los
  // laterales de cada fila en los sectores de esquina.
  for(let r=1;r<=rows;r++){
-  for(const c of [0,(cols+1)/2,cols+1]){
+  const [lo,hi]=ends(l,s,r)
+  for(const c of [lo-1,(lo+hi)/2,hi+1]){
    const p=place(l,s,r,c)
    v.push(V(p.x-.24*p.nx,p.y+.27,p.z-.24*p.nz),
     V(p.x+.26*p.nx,p.y+.94,p.z+.26*p.nz))
@@ -27,7 +29,7 @@ export function newSection(){
 // eje entre las filas extremas para que ambas queden centradas.
 function sectionAxis(l,s,row){
  const {cols,rows}=layout[l][s],mid=(cols+1)/2
- if(row)return place(l,s,row,mid)
+ if(row||rows<2)return place(l,s,row||1,mid)
  const {x:x0,z:z0}=place(l,s,1,mid),{x:x1,z:z1}=place(l,s,rows,mid)
  const length=Math.hypot(x1-x0,z1-z0)
  const nx=(x1-x0)/length,nz=(z1-z0)/length
@@ -45,12 +47,12 @@ export function frameSection(l,s,w,h,box,look){
  const ratio=aw/ah,land=clamp((ratio-.64)/1.42,0,1)
  // Ningún ángulo de la maqueta se arrastra al abrir el bloque.
  const angle=look.yaw
- const slope=(row?.205:vip?.27:.24-(l===0?.31:l===1?.365:.38)*land)+look.tilt+.27*Math.max(0,Math.abs(angle)-.26)
+ const slope=(row?.205:vip?.27:.24-(l===0?.31:l===1?.365:.38)*land)+look.tilt+.27*Math.max(0,Math.abs(angle)-.26)+(rise<.1?.42:0)
  const span=vip?cols*rowsData[0].spacing:rows*depth
  const dist=row?cols*rowsData[row-1].spacing*.98:vip?span*.78:span*(1.17+.28*(1-land))
  const side=dist*Math.sin(angle),front=dist*Math.cos(angle)
  // Cámara siempre dentro de la envolvente del estadio, delante del bloque.
- const p=V(x-nx*front+tx*side,clamp(target.y+dist*slope,base+1.65,52),z-nz*front+tz*side)
+ const p=V(x-nx*front+tx*side,clamp(target.y+dist*slope,base+1.65,venue.view.ceiling),z-nz*front+tz*side)
  const q=new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(p,target,up))
  const inverse=q.clone().invert(),v=V()
  let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity

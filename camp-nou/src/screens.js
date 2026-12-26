@@ -1,9 +1,11 @@
 import {DoubleSide,MeshBasicMaterial,SRGBColorSpace,Vector2,VideoTexture} from 'three'
 
-// Las tres mallas usan el mismo reloj y la misma textura de vídeo. El
-// rótulo superior ocupa 55 de las 592 líneas del diseño original.
+import venue from './recinto.js'
+// Todas las caras usan el mismo reloj y la misma textura de vídeo. En el Camp Nou
+// el rótulo superior ocupa 55 de las 592 líneas del diseño original.
+const {ratio:shape,strip:header}=venue.view.board
 export function fitScale(aspect,fill=false){
- const ratio=2.46/aspect
+ const ratio=shape/aspect
  const fit=fill?Math.min:Math.max
  return [fit(1,ratio),fit(1,1/ratio)]
 }
@@ -13,7 +15,7 @@ function makeMaterial(texture,strip,scale){
   shader.uniforms.boardScale={value:scale}
   shader.uniforms.boardStrip={value:strip}
   shader.fragmentShader='uniform vec2 boardScale;\nuniform sampler2D boardStrip;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-   const float videoHeight=537.0/592.0;
+   const float videoHeight=${(1-header).toFixed(6)};
    if(vMapUv.y>videoHeight){
     diffuseColor*=texture2D(boardStrip,vMapUv);
    }else{
@@ -42,7 +44,7 @@ export class Boards{
   this.fill=this.enabled=this.visible=this.paused=false
   this.video=this.pending=null
   // Vídeo que se pone solo la primera vez que se ven las pantallas.
-  this.club=''
+  this.club=this.clubName=''
   this.draw=this.onChange=this.onTime=()=>{}
  }
  enable(on){
@@ -66,7 +68,7 @@ export class Boards{
  sync(){
   const v=this.video
   if(!v){
-   if(this.club&&this.visible&&this.enabled&&!this.pending)this.open(this.club,'Vídeo del FC Barcelona')
+   if(this.club&&this.visible&&this.enabled&&!this.pending)this.open(this.club,this.clubName)
    return
   }
   if(!this.visible||!this.enabled||this.paused){

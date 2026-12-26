@@ -1,5 +1,6 @@
+import venue from './recinto.js'
 import {icon as I} from './icons.js'
-import {layout,place,cost,occupied,code,side,options,portal,clamp} from './layout.js'
+import {layout,place,cost,occupied,code,side,options,portal,span,clamp} from './layout.js'
 import {sectorPoints,receivesSun,exposure,lightAlternative} from './sun.js'
 import {timeControls} from './sundial.js'
 
@@ -33,16 +34,16 @@ export function sectorPlan(el,st,{group,showTip,hideTip,choose,allowed,go,select
  const sw=icon('previousSector','left','Sector anterior')+selector+icon('nextSector','right','Sector siguiente')
  const keep=st.seats.length?button(webgl?'eye':'summary',I(webgl?'eye':'check',17)+(webgl?'Volver a mi butaca':'Resumen'),'class="keepPlace"'):''
  const title='<div class="planTop">'+change+'<div class="sectorControls">'+sw+'</div><div class="planPrice"><b>'+price+' €</b><span>/ entrada</span>'+quantity+'</div></div>'
- const legend='<div class="planLegend"><button class="lightLink" hidden></button><span class="lightKey">'+I('sun',15)+'<b data-lit></b></span><span class="shadeKey">'+I('shade',15)+'<b data-shaded></b></span><span class="busyKey"><i>×</i>Ocupada</span>'+(can.size<points.filter(p=>!occupied(l,s,p.r,p.c)).length?'<span class="singleKey"><i></i>Sin grupo</span>':'')+(keep?'<span class="pickedKey"><i></i>Selección</span>':'')+'</div>'
+ const legend='<div class="planLegend"><button class="lightLink" hidden></button>'+(venue.sun?'<span class="lightKey">'+I('sun',15)+'<b data-lit></b></span><span class="shadeKey">'+I('shade',15)+'<b data-shaded></b></span>':'<span class="freeKey"><b>'+can.size+' libres</b></span>')+'<span class="busyKey"><i>×</i>Ocupada</span>'+(can.size<points.filter(p=>!occupied(l,s,p.r,p.c)).length?'<span class="singleKey"><i></i>Sin grupo</span>':'')+(keep?'<span class="pickedKey"><i></i>Selección</span>':'')+'</div>'
  const jump=webgl?'<label class="picker rowFocus"><select aria-label="Acercar a una fila"><option value="0">Filas</option>'+Array.from({length:rows},(_,i)=>'<option value="'+(i+1)+'">Fila '+(i+1)+'</option>').join('')+'</select>'+I('down',14)+'</label>':''
  const tools='<div class="planMeta"><b class="planHelp">'+(n===1?'Elige tu butaca':'Elige tu butaca · '+n+' juntas')+'</b>'+legend+'<div class="planZoom">'+jump+icon('smallPlan','minus','Alejar sector')+icon('fitPlan','reset','Ver todo el sector')+icon('bigPlan','plus','Ampliar sector')+'</div></div>'
- const toggle=webgl?'<button class="lightToggle" type="button" role="switch" aria-label="Colorear butacas según sol y sombra"><i></i></button>':''
- const field='<div class="turf"><span>CAMPO</span></div>'
+ const toggle=webgl&&venue.sun?'<button class="lightToggle" type="button" role="switch" aria-label="Colorear butacas según sol y sombra"><i></i></button>':''
+ const field='<div class="turf"><span>'+venue.turf+'</span></div>'
  el.className=webgl?'plan sceneControls':'plan'
  el.style.setProperty('--cols',cols)
  const backing=webgl?'<div class="aisleLabels" aria-hidden="true"></div>':'<div class="planSpace"><div class="stand">'+field+'<div class="rowStack">'+seats.join('')+'</div></div></div>'
  el.innerHTML=title+tools+'<div class="planViewport" role="group" aria-label="Todas las butacas del sector '+code(l,s)+'">'+backing+'</div>'+
- '<div class="planBottom"><div class="sunIntro">'+I('sun',24)+'<div><strong>Sol y sombra</strong><small>Barcelona · Estimación</small></div>'+toggle+'</div><div id="planSun">'+timeControls(true)+'</div>'+keep+'</div>'
+ (venue.sun?'<div class="planBottom"><div class="sunIntro">'+I('sun',24)+'<div><strong>Sol y sombra</strong><small>Barcelona · Estimación</small></div>'+toggle+'</div><div id="planSun">'+timeControls(true)+'</div>'+keep+'</div>':'<div class="planBottom plain">'+keep+'</div>')
  const $=q=>el.querySelector(q)
  const port=$('.planViewport'),space=$('.planSpace'),stand=$('.stand')
  for(const cell of el.querySelectorAll('.place'))cells.set(coords(+cell.dataset.r,+cell.dataset.c),cell)
@@ -84,17 +85,18 @@ export function sectorPlan(el,st,{group,showTip,hideTip,choose,allowed,go,select
    if(webgl)continue
    const cell=cells.get(coords(r,c)),busy=cell.classList.contains('sold')
    cell.classList.toggle('sunlit',exposed&&!busy)
-   const label=busy?'Ocupada':!can.has(coords(r,c))?'Sin grupo':(sun.night?'Noche':exposed?'Al sol':'En sombra')+', '+price+' €'
+   const label=busy?'Ocupada':!can.has(coords(r,c))?'Sin grupo':(venue.sun?(sun.night?'Noche':exposed?'Al sol':'En sombra')+', ':'')+price+' €'
    cell.setAttribute('aria-label','Fila '+r+', butaca '+c+' · '+label)
   }
   if(webgl){
    view.chairs.availability(can,p=>receivesSun(p,sun),st.tint)
    const button=$('.lightToggle')
-   button.setAttribute('aria-checked',String(st.tint))
-   button.title=st.tint?'Restaurar colores del estadio':'Colorear butacas según sol y sombra'
+   button?.setAttribute('aria-checked',String(st.tint))
+   if(button)button.title=st.tint?'Restaurar colores del estadio':'Colorear butacas según sol y sombra'
    el.classList.toggle('natural',!st.tint)
    paint()
   }
+  if(!venue.sun){hideTip();fit();return}
   suggest(lit,shade,sun)
   $('[data-lit]').textContent=lit+' al sol'
   $('[data-shaded]').textContent=shade+(sun.night?' de noche':' en sombra')
@@ -167,7 +169,7 @@ export function sectorPlan(el,st,{group,showTip,hideTip,choose,allowed,go,select
    view.focusRow(+e.target.value)
    say(+e.target.value?'Fila '+e.target.value+'. Elige una butaca.':'Todas las filas del sector '+code(l,s))
   }
-  $('.lightToggle').onclick=()=>{
+  if(toggle)$('.lightToggle').onclick=()=>{
    st.tint=!st.tint
    clearHover();light()
    say(st.tint?'Naranja al sol y azul en sombra':'Colores del estadio')
@@ -179,7 +181,8 @@ export function sectorPlan(el,st,{group,showTip,hideTip,choose,allowed,go,select
     const p=place(l,s,r,c)
     return [p.x,p.y+.69,p.z]
    }
-   markers.push({r,el,a:marker(-.27),b:marker(cols+1.27)})
+   const [lo,hi]=span(l,s,r)
+   markers.push({r,el,a:marker(lo-1.27),b:marker(hi+1.27)})
   }
   function project(v,hover){
    const {top,bottom}=v.viewport
@@ -210,7 +213,12 @@ export function sectorPlan(el,st,{group,showTip,hideTip,choose,allowed,go,select
    const dr=(e.key==='ArrowUp')-(e.key==='ArrowDown'),dc=(e.key==='ArrowLeft')-(e.key==='ArrowRight')
    let r=keySeat?keySeat.r+dr:(view.section.row||st.row||Math.ceil(rows/2))
    let c=keySeat?keySeat.c+dc:(st.focus||Math.ceil(cols/2))
-   while(r>0&&r<=rows&&c>0&&c<=cols&&portal(l,s,r,c)){r+=dr;c+=dc}
+   while(r>0&&r<=rows&&c>0&&c<=cols&&portal(l,s,r,c)){
+    // En filas más cortas se busca la butaca más cercana.
+    const [lo,hi]=span(l,s,r)
+    if(dr&&(c<lo||c>hi)){c=clamp(c,lo,hi);continue}
+    r+=dr;c+=dc
+   }
    if(r<=0||r>rows||c<=0||c>cols)return
    const p=place(l,s,r,c)
    p.busy=occupied(l,s,r,c)
@@ -221,7 +229,7 @@ export function sectorPlan(el,st,{group,showTip,hideTip,choose,allowed,go,select
    keySeat=p
    const v=view.screen([p.x,p.y+.68,p.z])
    overSeat(p,v.x,v.y)
-   say('Fila '+r+', butaca '+c+', '+(p.busy?'Ocupada':!can.has(coords(r,c))?'Sin grupo':exposure(p,st.sun)))
+   say('Fila '+r+', butaca '+c+', '+(p.busy?'Ocupada':!can.has(coords(r,c))?'Sin grupo':venue.sun?exposure(p,st.sun):price+' €'))
   }
   light()
   return {light,fit,scale,clear,project,keyboard}
@@ -237,7 +245,7 @@ export function sectorPlan(el,st,{group,showTip,hideTip,choose,allowed,go,select
    b.closest('.seatRow').classList.add('litRow')
   }
   const r=+b.dataset.r,c=+b.dataset.c
-  const value=b.classList.contains('sold')?'Ocupada':!preview.length?'Sin '+n+' juntas':exposure(place(l,s,r,c),st.sun)+' · '+price+' €'
+  const value=b.classList.contains('sold')?'Ocupada':!preview.length?'Sin '+n+' juntas':(venue.sun?exposure(place(l,s,r,c),st.sun)+' · ':'')+price+' €'
   showTip(x,y,'Fila '+r+' · Butaca '+c+' <b>'+value+'</b>')
  }
  function point(b){

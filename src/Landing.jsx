@@ -35,6 +35,16 @@ const SPACES = [
     text: 'El estadio reformado, con los sectores del plano oficial. De noche con sus luces o de día: mira el campo desde tu butaca y consulta si te dará el sol.',
     cta: 'Entrar en el estadio',
   },
+  {
+    route: 'palau',
+    nav: 'Palau',
+    title: 'Palau Blaugrana',
+    img: '/portada/palau.webp',
+    size: [1200, 768],
+    alt: 'Futuro Palau Blaugrana visto desde la grada, con la pista de baloncesto, los palcos y el videomarcador',
+    text: 'El futuro pabellón, con 15.019 butacas recreadas a partir de las imágenes del proyecto. Mira la pista de baloncesto desde la tuya, a pie de pista o en lo más alto.',
+    cta: 'Entrar en el Palau',
+  },
 ];
 
 export default function Landing() {
@@ -80,7 +90,7 @@ export default function Landing() {
       <main className="lp-main">
         <div className="lp-intro">
           <p className="lp-tag">Elige espacio</p>
-          <h1>Tres espacios. Mira desde tu asiento antes de elegirlo.</h1>
+          <h1>Cuatro espacios. Mira desde tu asiento antes de elegirlo.</h1>
         </div>
 
         <ul className="lp-list">

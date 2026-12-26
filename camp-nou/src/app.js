@@ -1,3 +1,4 @@
+import venue from './recinto.js'
 import {asset} from './assets.js'
 import {barcelonaNow,solarDay,exposure,dayShare} from './sun.js'
 import {setupSun,seatLight,momentLabel} from './sundial.js'
@@ -17,7 +18,7 @@ const summer=Number(today.slice(0,4))+(today.slice(5)>'06-21'?1:0)+'-06-21'
 // El estadio se abre de noche, con las luces encendidas.
 const nightTime=22*60+30,dayTime=17*60
 const prices=blocks.map(p=>p.price),lowest=Math.floor(Math.min(...prices)/5)*5,highest=Math.max(...prices)
-const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,l:1,s:5,seats:[],row:1,focus:null,flat:false,exterior:false,screens:true,max:highest,level:-1,grid:false}
+const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,...venue.start,seats:[],row:1,focus:null,flat:false,exterior:false,screens:true,max:highest,level:-1,grid:false}
 let view,drag,renderer,hover,toastTimer,zoneHover,reference=0,gl=true,tour=null,plan=null
 const dial=setupSun(st,()=>{
  view?.setSun(st.sun)
@@ -28,6 +29,8 @@ const dial=setupSun(st,()=>{
  else if(isEye())announceSeat()
 })
 const dark=()=>st.sun.day<.5
+// Añade la exposición al sol donde la hay.
+const lit=(text,f,...a)=>venue.sun?text+' · '+f(...a):text
 // La copia autónoma va sin sonido: pesaría el doble.
 const sound=window.CAMP_ASSETS?null:new Ambience(asset('ambiente.m4a'),paintSound)
 const soundLabel=()=>sound.on?'Silenciar el ambiente':'Activar el sonido ambiente'
@@ -77,7 +80,7 @@ function render(){
  if(!st.grid){plan=null;floor.className='';floor.innerHTML=''}
  root.querySelector('header').inert=st.grid||!!tour
  canvas.inert=!!tour
- canvas.setAttribute('aria-label',st.grid?'Butacas 3D del sector '+code(st.l,st.s)+'. Usa las flechas y pulsa Intro para sentarte.':'Estadio 3D interactivo. Usa las flechas para girar y las teclas más y menos para ampliar.')
+ canvas.setAttribute('aria-label',st.grid?'Butacas 3D del sector '+code(st.l,st.s)+'. Usa las flechas y pulsa Intro para sentarte.':venue.model+'. Usa las flechas para girar y las teclas más y menos para ampliar.')
  root.classList.toggle('outside',st.exterior&&atMap())
  $('[data-action=tour]').hidden=!gl||!atMap()
  $('[data-action=media]').hidden=!gl
@@ -87,8 +90,8 @@ function render(){
   return (i?'<em></em>':'')+btn(act,'<b>'+(i<k?I('check',15):i+1)+'</b>'+t,i===k?'current':i<k?'done':'',i===k?'aria-current="step"':off(i>=2&&!fullGroup()||atMap()&&i>0))
  }).join('')
  const switcher=(a,icon,text,sel)=>btn(a,I(icon,17)+text,sel?'on':'','aria-pressed="'+sel+'"')
- $('#lower').innerHTML=atMap()&&gl?'<div class="switch">'+switcher('3d','cube','3D',!st.flat&&!st.exterior)+switcher('2d','map','2D',st.flat)+switcher('outside','stadium','Exterior',st.exterior)+'</div>':isEye()?'<div class="switch">'+switcher('roof','stadium',st.roof?'Campo':'Cubierta',!!st.roof&&!st.display)+switcher('screens','screen','Ver pantalla',!!st.display&&!!st.screens)+'</div>':''
- $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):'')+(sound&&!sound.failed?ico('sound',sound.on?'sound':'mute',soundLabel()):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
+ $('#lower').innerHTML=atMap()&&gl?'<div class="switch">'+switcher('3d','cube','3D',!st.flat&&!st.exterior)+switcher('2d','map','2D',st.flat)+(venue.outside?switcher('outside','stadium','Exterior',st.exterior):'')+'</div>':isEye()?'<div class="switch">'+switcher('roof','stadium',st.roof?venue.look:'Cubierta',!!st.roof&&!st.display)+switcher('screens','screen','Ver pantalla',!!st.display&&!!st.screens)+'</div>':''
+ $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+(venue.sun?ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):''):'')+(sound&&!sound.failed?ico('sound',sound.on?'sound':'mute',soundLabel()):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
  pins.innerHTML='';numbers.innerHTML='';strip.innerHTML=''
  floor.hidden=gl&&!st.grid
  if(atMap())renderMap()
@@ -121,13 +124,13 @@ function project(v){
  if(tour)return
  if(st.grid)return plan?.project?.(v,hover)
  if(!atMap())return
- let origin=v.screen([0,31,0])
+ const pin=venue.pins,origin=v.screen([0,pin.center,0])
  for(let el of $$('.anchor')){
   const z=+el.dataset.z,b=el.querySelector('button'),line=el.querySelector('line')
-  const d=z===2?48:46
+  const [d,high]=z===2?pin.tribune:[pin.d,pin.y]
   let u=z*12
   if(z===2)u+=st.flat||Math.cos(v.yaw)>0?3.26:-3.24
-  let a=v.screen(P(u,d,z===2?31.5:27.7)),edge=v.screen(P(u,74,52))
+  let a=v.screen(P(u,d,high)),edge=v.screen(P(u,...pin.edges?.[z]??pin.edge))
   const x=a.x-origin.x,y=a.y-origin.y
   let w=b.offsetWidth,h=b.offsetHeight
   const hor=Math.abs(x)>1.45*Math.abs(y)
@@ -198,16 +201,16 @@ function renderSeats(){
 }
 function announceSeat(){
  const {s,l,row,focus,sun}=st
- say(side(l,s)+', sector '+code(l,s)+', fila '+row+', butaca '+focus+', '+momentLabel(sun)+', '+seatLight(st)+', '+euros(groupPrice()))
+ say([side(l,s),'sector '+code(l,s),'fila '+row,'butaca '+focus,...venue.sun?[momentLabel(sun),seatLight(st)]:[],euros(groupPrice())].join(', '))
 }
 function updateZoneLight(){
  for(const el of $$('.anchor button')){
   const p=cheapest(+el.dataset.z)
-  if(p)el.title='Sector '+p.code+' · '+dayShare(p.l,p.s,st.sun)
+  if(p)el.title=lit('Sector '+p.code,dayShare,p.l,p.s,st.sun)
  }
 }
 function fallbackMap(){
- floor.innerHTML='<div class="basic"><img alt="Interior del estadio" src="'+image('campo')+'"><div>'+areas.map((a,z)=>{
+ floor.innerHTML='<div class="basic"><img alt="'+venue.inside+'" src="'+image(venue.main)+'"><div>'+areas.map((a,z)=>{
   const p=cheapest(z)
   return !p?'':btn('area',a+' · '+euros(p.price),'pill','data-z="'+z+'"')
  }).join('')+'</div></div>'
@@ -250,7 +253,7 @@ function go(l,s,r,c){
 }
 function home(){
  if(atMap())return reset()
- say('Vista general del estadio')
+ say('Vista general del '+venue.noun)
  dialog.close()
  clearHover()
  const wasPlan=st.grid
@@ -295,7 +298,7 @@ function changeView(eye){
 }
 function reset(){
  if(!view)return
- if(atMap()){view.yaw=st.exterior?.094:Math.PI-.235;view.pitch=st.exterior?-.023:view.defaultPitch();view.zoom=1}
+ if(atMap()){view.yaw=st.exterior?.094:venue.view.yaw;view.pitch=st.exterior?-.023:view.defaultPitch();view.zoom=1}
  else if(isEye()){view.pan=0;view.tilt=0;view.eyeZoom=1;st.roof=st.display=false;render()}
  else{view.slide=0;view.closeZoom=1}
  clearHover();fly(520)
@@ -309,9 +312,7 @@ function zoom(f,smooth=true,x,y){
  clearHover();fly(smooth?240:0)
 }
 const image=k=>asset(k+'.webp')
-const photos=[
- ['campo','Interior del estadio'],['fachada','Fachada principal'],['grada','Primera grada'],['aerea','Vista aérea'],['seccion','Sección de las gradas'],['gol','Exterior del gol'],['acceso','Acceso al estadio']
-]
+const {photos}=venue
 const closeButton=()=>ico('close','close','Cerrar')
 function pop(type,title,html,subtitle=''){
  dialog.className=type
@@ -366,7 +367,7 @@ function openMedia(){
  const input='<input type="file" id="videoFile" accept="video/*,.mp4,.webm,.mov,.m4v" hidden>'
  const playback='<div id="videoTools" hidden><div class="videoTrack">'+btn('toggleVideo',I('play',18),'circle','id="videoToggle" aria-label="Reproducir"')+'<input type="range" id="videoTime" aria-label="Posición del vídeo" min="0" step=".01" value="0" max="1"><span id="timing"></span></div><div class="videoFit">'+select('fitVideo',[['fit','Ajustar al marco'],['fill','Rellenar pantalla']],board.fill?'fill':'fit','Encuadre del vídeo')+btn('removeVideo',I('trash',15)+'Volver al del club','removeVideo')+'</div></div>'
  const actions='<div class="actions">'+btn('videoFile','','primary','id="pickFile" autofocus')+btn('close','Listo','secondary','id="mediaDone"')+'</div>'
- pop('media','Pantallas del estadio',info+input+playback+'<p class="mediaNote">El vídeo se reproduce en las tres pantallas en bucle y sin sonido. Si eliges uno tuyo, se queda en esta pestaña hasta que la recargues.</p><p id="mediaError" role="alert" hidden></p>'+actions)
+ pop('media','Pantallas del '+venue.noun,info+input+playback+'<p class="mediaNote">'+venue.screens+' Si eliges uno tuyo, se queda en esta pestaña hasta que la recargues.</p><p id="mediaError" role="alert" hidden></p>'+actions)
  $('#videoFile').onchange=e=>{
   const file=e.target.files[0]
   e.target.value=''
@@ -399,22 +400,22 @@ document.addEventListener('visibilitychange',()=>{
 function gallery(i){
  reference=wrap(i,photos.length)
  const [k,desc]=photos[reference]
- pop('gallery','Spotify Camp Nou','<div class="photo"><img alt="'+desc+'" src="'+image(k)+'">'+ico('prev','left','Imagen anterior')+ico('next','right','Imagen siguiente')+'</div><div class="between"><b>'+desc+'</b><small>'+(reference+1)+' / 7</small></div><div class="thumbs">'+photos.map(([t,d],j)=>btn('photo','<img alt="'+d+'" src="'+image(t)+'">',j===reference?'selected':'','data-i="'+j+'"')).join('')+'</div>','Imágenes del proyecto')
+ pop('gallery',venue.name,'<div class="photo"><img alt="'+desc+'" src="'+image(k)+'">'+ico('prev','left','Imagen anterior')+ico('next','right','Imagen siguiente')+'</div><div class="between"><b>'+desc+'</b><small>'+(reference+1)+' / '+photos.length+'</small></div><div class="thumbs">'+photos.map(([t,d],j)=>btn('photo','<img alt="'+d+'" src="'+image(t)+'">',j===reference?'selected':'','data-i="'+j+'"')).join('')+'</div>','Imágenes del proyecto')
 }
 function help(){
  const guidance=[
-  ['cube','Elige un sector',gl?'Gira la maqueta y pulsa en la grada. La cámara se coloca frente al sector y muestra todas las filas. También puedes entrar desde una etiqueta o desde «Ver zonas».':'Tu navegador necesita WebGL 2 para mostrar el estadio en 3D. En la vista simplificada puedes elegir una zona y consultar las butacas.'],
-  ['seat','Elige tu butaca',gl?'La fila 1 es la más próxima al césped. Usa «Filas» para acercarte a una fila o amplía con +, la rueda o dos dedos. Pulsa una butaca libre y la cámara te llevará hasta ella. La cruz indica ocupación y el guion indica que el grupo no cabe.':'Pulsa una butaca libre para seleccionarla. Si vas en grupo, las plazas se asignan juntas en la misma fila.'],
-  ['sun','Simula el sol y la sombra','Cambia la fecha y la hora local de Barcelona. El naranja indica sol directo y el azul, sombra. El cálculo supone cielo despejado y la cubierta terminada.'+(gl?' Desactiva «Sol y sombra» para recuperar los colores del estadio.':'')],
+  ['cube','Elige un sector',gl?'Gira la maqueta y pulsa en la grada. La cámara se coloca frente al sector y muestra todas las filas. También puedes entrar desde una etiqueta o desde «Ver zonas».':'Tu navegador necesita WebGL 2 para mostrar el '+venue.noun+' en 3D. En la vista simplificada puedes elegir una zona y consultar las butacas.'],
+  ['seat','Elige tu butaca',gl?'La fila 1 es la más próxima al '+venue.ground+'. Usa «Filas» para acercarte a una fila o amplía con +, la rueda o dos dedos. Pulsa una butaca libre y la cámara te llevará hasta ella. La cruz indica ocupación y el guion indica que el grupo no cabe.':'Pulsa una butaca libre para seleccionarla. Si vas en grupo, las plazas se asignan juntas en la misma fila.'],
+  ...(venue.sun?[['sun','Simula el sol y la sombra','Cambia la fecha y la hora local de Barcelona. El naranja indica sol directo y el azul, sombra. El cálculo supone cielo despejado y la cubierta terminada.'+(gl?' Desactiva «Sol y sombra» para recuperar los colores del estadio.':'')]]:[]),
   ...(gl?[
-   ['eye','Mira alrededor','Arrastra para girar y pulsa otra butaca libre para cambiarte. Pulsa la hora para consultar cuándo recibiría sol tu asiento. «Cambiar asientos» vuelve a mostrar el sector de frente.'],
-   ['screen','Pantallas','Elige un vídeo local para reproducirlo en bucle y sin sonido en los tres videomarcadores.']
+   ['eye','Mira alrededor','Arrastra para girar y pulsa otra butaca libre para cambiarte. '+(venue.sun?'Pulsa la hora para consultar cuándo recibiría sol tu asiento. ':'')+'«Cambiar asientos» vuelve a mostrar el sector de frente.'],
+   ['screen','Pantallas','Elige un vídeo local para reproducirlo en bucle y sin sonido en '+venue.screenHelp+'.']
   ]:[])
  ]
- pop('help','Cómo elegir tus entradas',guidance.map(([ico,title,text])=>'<section>'+I(ico,24)+'<div><h3>'+title+'</h3><p>'+text+'</p></div></section>').join('')+'<div class="notice">'+I('info',19)+'<p>Demostración independiente del futuro estadio. La numeración de las dos primeras gradas es la del plano oficial. Las vistas, la disponibilidad y los precios son simulados. No se emiten entradas ni se realizan cobros.</p></div>')
+ pop('help','Cómo elegir tus entradas',guidance.map(([ico,title,text])=>'<section>'+I(ico,24)+'<div><h3>'+title+'</h3><p>'+text+'</p></div></section>').join('')+'<div class="notice">'+I('info',19)+'<p>'+venue.notice+'</p></div>')
 }
 function list(){
- const desc=['Junto a la línea de banda','Detrás de la portería sur','En la banda de los banquillos','Detrás de la portería norte','Vista diagonal del campo']
+ const desc=venue.zones
  const rows=areas.map((a,z)=>{
   const p=cheapest(z)
   if(!p)return ''
@@ -444,8 +445,8 @@ function updateFilters(){
 function summary(){
  if(!fullGroup()||atMap())return
  let {l,s,row:r,n}=st
- let ticket='<div class="ticketimage"><img alt="Fachada del Spotify Camp Nou" src="'+image('fachada')+'"><div><b>Spotify Camp Nou</b><span>'+side(l,s)+' · '+layout[l][s].name+'</span></div></div>'
- ticket+='<div class="ticketSun">'+I(st.sun.night?'moon':seatLight(st)==='En sombra'?'shade':'sun',18)+momentLabel(st.sun)+' · '+st.seats.map(c=>'N.º '+c+' '+seatLight(st,c).toLowerCase()).join(' · ')+'</div>'
+ let ticket='<div class="ticketimage"><img alt="'+venue.cover[1]+'" src="'+image(venue.cover[0])+'"><div><b>'+venue.name+'</b><span>'+side(l,s)+' · '+layout[l][s].name+'</span></div></div>'
+ if(venue.sun)ticket+='<div class="ticketSun">'+I(st.sun.night?'moon':seatLight(st)==='En sombra'?'shade':'sun',18)+momentLabel(st.sun)+' · '+st.seats.map(c=>'N.º '+c+' '+seatLight(st,c).toLowerCase()).join(' · ')+'</div>'
  let cols=[['Sector',code(l,s)],['Fila',r],['Butaca'+(n>1?'s':''),st.seats.join(', ')]]
  ticket+='<div class="ticketdata">'+cols.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')+'</div>'
  ticket+='<div class="between"><span>'+n+(n===1?' entrada':' entradas')+' × '+euros(cost(l,s))+'</span><strong>'+euros(groupPrice())+'</strong></div>'
@@ -453,10 +454,10 @@ function summary(){
 }
 function save(){
  const {l,s,row:r,n}=st
- const text=['SPOTIFY CAMP NOU','Resumen de la selección','',side(l,s)+' · '+layout[l][s].name,'Sector '+code(l,s)+' · Fila '+r,groupLabel(),momentLabel(st.sun)+' · Barcelona',...st.seats.map(c=>'Butaca '+c+' · '+seatLight(st,c)),n+' × '+euros(cost(l,s))+' = '+euros(groupPrice()),'','Simulación. Este resumen no es una entrada ni confirma una reserva.'].join('\n')
+ const text=[venue.name.toUpperCase(),'Resumen de la selección','',side(l,s)+' · '+layout[l][s].name,'Sector '+code(l,s)+' · Fila '+r,groupLabel(),...venue.sun?[momentLabel(st.sun)+' · Barcelona',...st.seats.map(c=>'Butaca '+c+' · '+seatLight(st,c))]:[],n+' × '+euros(cost(l,s))+' = '+euros(groupPrice()),'','Simulación. Este resumen no es una entrada ni confirma una reserva.'].join('\n')
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}))
- a.download='Camp-Nou-'+code(l,s)+'-fila-'+r+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ a.download=venue.file+'-'+code(l,s)+'-fila-'+r+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-action]')
@@ -477,7 +478,7 @@ document.addEventListener('click',async e=>{
    if(st.exterior===(a==='outside')&&st.flat===(a==='2d'))return
    const outer=st.exterior||a==='outside'
    st.flat=a==='2d';st.exterior=a==='outside'
-   if(outer){view.yaw=st.exterior?.094:Math.PI-.235;view.pitch=st.exterior?-.023:view.defaultPitch()}
+   if(outer){view.yaw=st.exterior?.094:venue.view.yaw;view.pitch=st.exterior?-.023:view.defaultPitch()}
    view.zoom=1;clearHover();render();fly(outer?0:780);break
   }
   case 'front':case 'overhead':
@@ -560,7 +561,7 @@ function markZone(z){
  const p=cheapest(z)
  if(!p)return
  const rect=$('.tag[data-z="'+z+'"]').getBoundingClientRect()
- showTip(rect.x,rect.y,'Sector '+p.code+' · '+p.name+' <b>'+dayShare(p.l,p.s,st.sun)+'</b>')
+ showTip(rect.x,rect.y,'Sector '+p.code+' · '+p.name+' <b>'+(venue.sun?dayShare(p.l,p.s,st.sun):euros(p.price))+'</b>')
 }
 function overSeat(p,x,y){
  const {l,s,r,c}=p
@@ -576,7 +577,7 @@ function overSeat(p,x,y){
   spot.classList.toggle('blocked',!ready)
  }
  spot.style.left=x+'px';spot.style.top=y+'px'
- const label=!allowed(l,s)?'Fuera del filtro':p.busy?'Ocupada':!ready?'Sin '+st.n+' juntas':exposure(place(l,s,r,c),st.sun)+' · '+euros(cost(l,s))
+ const label=!allowed(l,s)?'Fuera del filtro':p.busy?'Ocupada':!ready?'Sin '+st.n+' juntas':(venue.sun?exposure(place(l,s,r,c),st.sun)+' · ':'')+euros(cost(l,s))
  showTip(x,y,'Sector '+code(l,s)+' · Fila '+r+' · Butaca '+c+' <b>'+label+'</b>')
 }
 function pointAt(x,y){
@@ -590,7 +591,7 @@ function pointAt(x,y){
    $$('.tag').forEach(e=>e.classList.toggle('hit',+e.dataset.z===zone(p.l,p.s)))
   }
   const {l,s}=p
-  showTip(x,y,side(l,s)+' · Sector '+code(l,s)+' · '+layout[l][s].short+' <b>'+dayShare(l,s,st.sun)+' · '+euros(cost(l,s))+'</b>')
+  showTip(x,y,side(l,s)+' · Sector '+code(l,s)+' · '+layout[l][s].short+' <b>'+(venue.sun?dayShare(l,s,st.sun)+' · ':'')+euros(cost(l,s))+'</b>')
  }else overSeat(p,x,y)
 }
 const pointers=new Map()
@@ -683,24 +684,24 @@ function endTour(){
  $('#tour').hidden=true
  root.classList.remove('touring','flying')
  for(const e of root.children)if(e.id!=='tour')e.inert=false
- clearHover();render();view.update();say('Vista general del estadio')
+ clearHover();render();view.update();say('Vista general del '+venue.noun)
  $('[data-action=tour]').focus({preventScroll:true})
 }
 function runTour(){
  if(!view||tour||!atMap())return
- const before={...st},orbit={yaw:view.yaw,pitch:view.pitch,zoom:view.zoom}
+ const before={...st},plan=venue.tour,orbit={yaw:view.yaw,pitch:view.pitch,zoom:view.zoom}
  tour={before,orbit}
  const session=tour
  clearHover()
  root.classList.add('touring')
  for(const e of root.children)if(e.id!=='tour')e.inert=true
- Object.assign(st,{flat:false,exterior:true,max:highest,level:-1,n:2});view.screens(st.screens)
- Object.assign(view,{yaw:-.19,pitch:-.045,zoom:1.12})
+ Object.assign(st,{flat:false,exterior:plan.exterior,max:highest,level:-1,n:2});view.screens(st.screens)
+ Object.assign(view,{yaw:plan.yaw,pitch:plan.pitch,zoom:plan.zoom})
  view.chairs.filter(()=>true,()=>false)
  view.update()
  const panel=$('#tour')
  panel.hidden=false
- panel.innerHTML='<div class="tourLabel">Spotify Camp Nou</div><div class="tourbar"><div></div></div>'+btn('stopTour',I('close',17)+'Salir','pill')
+ panel.innerHTML='<div class="tourLabel">'+venue.name+'</div><div class="tourbar"><div></div></div>'+btn('stopTour',I('close',17)+'Salir','pill')
  const track=$('.tourbar div'),label=$('.tourLabel')
  $('#tour button').focus({preventScroll:true})
  const t0=performance.now()
@@ -711,12 +712,12 @@ function runTour(){
   track.style.width=clamp(sec/24*100,0,100)+'%'
   if(sec<5.6){
    const f=curve(sec/5.6)
-   view.yaw=-.19+f*.4;view.pitch=-.045+f*.985;view.zoom=1.12-f*.06;view.update()
-   if(sec>2.6)label.textContent='Cubierta panorámica'
+   view.yaw=plan.yaw+f*plan.turn;view.pitch=plan.pitch+f*plan.rise;view.zoom=plan.zoom+f*plan.out;view.update()
+   if(sec>2.6)label.textContent=plan.label
   }else if(phase===0){
    phase=1
-   const p=find('335');go(p.l,p.s,4)
-   label.textContent='Lateral · Sector '+p.code+' · Fila '+st.row
+   const p=find(plan.sector);go(p.l,p.s,plan.row)
+   label.textContent=p.side+' · Sector '+p.code+' · Fila '+st.row
   }else if(sec>8.95&&sec<10.9&&!view.anim){
    label.textContent=groupLabel()+' · '+euros(groupPrice())
   }else if(sec>=10.9&&phase===1){
@@ -725,10 +726,10 @@ function runTour(){
    const f=curve((sec-12.35)/9.1)
    view.pan=.44*Math.sin(f*Math.PI*2);view.tilt=.65*curve((f-.25)/.32)*(1-curve((f-.62)/.33))
    view.eyeZoom=1-.18*Math.sin(f*Math.PI);view.update()
-   if(sec>=17&&phase===2){phase=3;view.screens(true);label.textContent='Videomarcadores'}
-   if(sec>=19.4)label.textContent='Spotify Camp Nou'
+   if(sec>=17&&phase===2){phase=3;view.screens(true);label.textContent=plan.screens}
+   if(sec>=19.4)label.textContent=venue.name
   }else if(sec>=21.45&&phase<4){
-   phase=4;st.exterior=false;Object.assign(view,{yaw:Math.PI-.235,pitch:view.defaultPitch(),zoom:1});home()
+   phase=4;st.exterior=false;Object.assign(view,{yaw:venue.view.yaw,pitch:view.defaultPitch(),zoom:1});home()
   }
   if(sec>24){endTour();return}
   requestAnimationFrame(animate)

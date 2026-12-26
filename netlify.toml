@@ -22,6 +22,11 @@
   [headers.values]
     Cache-Control = "public, max-age=604800"
 
+[[headers]]
+  for = "/palau/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
 # Modelo del A380 por dentro
 [[headers]]
   for = "/a380/*"

@@ -2,6 +2,8 @@
 
 Prototipo independiente del estadio una vez reformado, en español, para escritorio y móvil. Las gradas, los precios, la ocupación y las vistas son aproximaciones para la demostración. No hay un plano oficial de butacas conectado, bloqueo de inventario, pagos ni emisión de localidades.
 
+El Palau Blaugrana usa esta misma aplicación con su propio recinto: [palau/README.md](palau/README.md).
+
 ## Abrir el proyecto
 
 Para usar la copia autónoma, abre `Camp-Nou.html` en un navegador con WebGL 2. Toda la demostración está integrada. Si el navegador no ofrece aceleración 3D, siguen disponibles el plano de butacas, el simulador de sol y el resumen.
@@ -99,6 +101,7 @@ El último paso crea el archivo autónomo `Camp-Nou.html`. Los cambios de estilo
 | `src/sun.js`, `src/sundial.js` | Reloj en hora local de Barcelona, trayectoria solar, sombras, intervalos y sugerencia de sector. |
 | `src/daylight.js` | Cielo, proyección de la luz solar e integración de la dispersión en el volumen iluminado. |
 | `src/aire.js` | Humo leve sobre el césped y motas de polvo, solo desde la butaca. Cantidad y color se ajustan en `src/view.js`. |
+| `src/recinto.js` | Textos, encuadres y extras del recinto. |
 | `src/grupos.js` | Ocupación simulada y grupos contiguos. |
 | `src/noche.js`, `src/butaca.js` | Luz nocturna horneada y malla de la butaca. Se generan con Blender. |
 | `src/seating.js` | Butacas instanciadas, mosaicos, selección y nivel de detalle. |

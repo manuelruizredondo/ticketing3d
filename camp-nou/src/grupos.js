@@ -1,7 +1,7 @@
 // Ocupación simulada y grupos de butacas contiguas. Sirve para cualquier recinto.
-import {layout,portal,clamp} from './layout.js'
+import {layout,portal,clamp,blind} from './layout.js'
 export function occupied(l,s,r,c){
- if(portal(l,s,r,c))return true
+ if(portal(l,s,r,c)||blind?.(l,s,r,c))return true
  let k=((l+5)*9301+(s+9)*7127+(r*12727)+c*8179)|0
  k=Math.imul(k^(k>>>16),0x45d9f3b)
  const {vip,cols}=layout[l][s]

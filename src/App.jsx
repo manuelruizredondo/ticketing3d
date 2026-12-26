@@ -4,11 +4,12 @@ import Landing from './Landing.jsx';
 // cada configurador (y three.js con él) se descarga solo al entrar en él
 const CinemaConfigurator = lazy(() => import('./CinemaConfigurator.jsx'));
 const StadiumConfigurator = lazy(() => import('./StadiumConfigurator.jsx'));
+const ArenaConfigurator = lazy(() => import('./ArenaConfigurator.jsx'));
 const AtlasExplorer = lazy(() => import('./AtlasExplorer.jsx'));
 
 // ============================================================================
-// Página de entrada: elige experiencia (cine, A380 o estadio).
-// Rutas por hash: #/cine, #/a380 y #/estadio, para que recargar mantenga la experiencia
+// Página de entrada: elige experiencia (cine, A380, estadio o palau).
+// Rutas por hash: #/cine, #/a380, #/estadio y #/palau, para que recargar mantenga la experiencia
 // y el botón "atrás" del navegador vuelva a esta página. Una configuración de
 // sala compartida (#c=...) entra directamente al cine para restaurarla.
 // ============================================================================
@@ -18,6 +19,7 @@ const routeFromHash = () => {
   // #/avion era la cabina antigua: sus enlaces llevan al A380
   if (h.startsWith('#/a380') || h.startsWith('#/avion')) return 'a380';
   if (h.startsWith('#/estadio')) return 'estadio';
+  if (h.startsWith('#/palau')) return 'palau';
   if (h.startsWith('#/cine') || h.includes('c=')) return 'cine';
   return null;
 };
@@ -26,12 +28,14 @@ const TITLES = {
   cine: 'Sala de cine · Ticketing3D',
   a380: 'Asientos del A380 · Ticketing3D',
   estadio: 'Spotify Camp Nou · Ticketing3D',
+  palau: 'Palau Blaugrana · Ticketing3D',
 };
 
 const APPS = {
   cine: { Comp: CinemaConfigurator, label: 'Preparando la sala…' },
   a380: { Comp: AtlasExplorer, label: 'Preparando el avión…' },
   estadio: { Comp: StadiumConfigurator, label: 'Preparando el estadio…' },
+  palau: { Comp: ArenaConfigurator, label: 'Preparando el Palau…' },
 };
 
 const Loader = ({ label }) => (

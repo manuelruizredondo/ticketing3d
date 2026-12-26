@@ -203,4 +203,6 @@ export const soffit=l=>{
 }
 // Primera y última butaca de una fila.
 export const span=(l,s)=>[1,layout[l][s].cols]
+// Butacas que no se venden porque un muro tapa el campo: ninguna.
+export const blind=null
 export {occupied,options,nearest,best,proposal} from './grupos.js'
