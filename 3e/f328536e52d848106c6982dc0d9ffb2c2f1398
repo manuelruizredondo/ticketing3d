@@ -1,0 +1,59 @@
+camp-nou/README.md
+  s_fda1e70b0d1170::t_c7e56d1b091434 20,22,70,74-87
+camp-nou/blender/1_butaca.py
+  s_fda1e70b0d1170::t_a62995c79ee17f 1-285
+camp-nou/blender/2_texturas.py
+  s_fda1e70b0d1170::t_24cded6f9c1938 1-71
+camp-nou/blender/3_exportar.mjs
+  s_fda1e70b0d1170::t_b2a2d9195a8029 1-49
+camp-nou/blender/4_noche.py
+  s_fda1e70b0d1170::t_2c4049f6e0bb6a 1-85
+camp-nou/blender/5_empaquetar.py
+  s_fda1e70b0d1170::t_dc22d1877d498e 1-22
+camp-nou/blender/generar.sh
+  s_fda1e70b0d1170::t_afa4554ce3016a 1-10
+camp-nou/src/app.js
+  s_fda1e70b0d1170::t_af6408f9d0742d 6,15-17,21-22,27-33,75,143-144,475
+camp-nou/src/butaca.js
+  s_fda1e70b0d1170::t_99b17649e44ecd 1-2
+camp-nou/src/canopy.js
+  s_fda1e70b0d1170::t_81d197b24a0b28 69
+camp-nou/src/daylight.js
+  s_fda1e70b0d1170::t_2e885220798b10 3-4,16,57-112,126-135,137-140,148-162,164-178,183-185,192-206,208-214,234,249-250,256,259-260
+camp-nou/src/exterior.js
+  s_fda1e70b0d1170::t_73d40c52e35408 135-136,159-160,162-165,263-282
+camp-nou/src/layout.js
+  s_fda1e70b0d1170::t_02a4cddc9397ec 2
+camp-nou/src/materials.js
+  s_fda1e70b0d1170::t_e67786228c8116 9,51-52
+camp-nou/src/noche.js
+  s_fda1e70b0d1170::t_07585266a07d5c 1-48
+camp-nou/src/pitch.js
+  s_fda1e70b0d1170::t_05499acd9cd607 58-60
+camp-nou/src/seating.js
+  s_fda1e70b0d1170::t_8a78e63aba7f76 3-5,76-81,90-119,121-129,154-155,188,204-207,211,218-220,242,254-259,268-275,277,283,308,356,362-363,374,377-379,388-389,393-409,441
+camp-nou/src/shell.js
+  s_fda1e70b0d1170::t_61baea2caa67d6 3,6-41,43-44,46,95-102,106-108,114,121,123-125
+camp-nou/src/sundial.js
+  s_fda1e70b0d1170::t_c46aef5b912c91 110
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_dd89d4fc6fc030 12-16,21,32-39,86,287-289,293-305
+public/camp-nou/selector.js
+  s_fda1e70b0d1170::t_3217a8e1cee734 1,6,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3ef328536e52d848106c6982dc0d9ffb2c2f1398",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
