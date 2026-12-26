@@ -16,16 +16,6 @@ const SPACES = [
     cta: 'Entrar en la sala',
   },
   {
-    route: 'avion',
-    nav: 'Avión',
-    title: 'Cabina de avión',
-    img: '/portada/avion.webp',
-    size: [1200, 768],
-    alt: 'Avión A320 visto desde arriba, con la cabina abierta y sus asientos',
-    text: 'A380 con suites First y Business, y flota A319, A320 y A321. Mira por tu ventanilla antes de elegir: igual te toca el ala.',
-    cta: 'Entrar en la cabina',
-  },
-  {
     route: 'a380',
     nav: 'A380',
     title: 'Airbus A380',
@@ -90,7 +80,7 @@ export default function Landing() {
       <main className="lp-main">
         <div className="lp-intro">
           <p className="lp-tag">Elige espacio</p>
-          <h1>Cuatro espacios. Mira desde tu asiento antes de elegirlo.</h1>
+          <h1>Tres espacios. Mira desde tu asiento antes de elegirlo.</h1>
         </div>
 
         <ul className="lp-list">

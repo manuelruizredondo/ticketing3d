@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './panel.css';
 
 // ============================================================================
-// Utilidades compartidas por los configuradores (cine y avión)
+// Utilidades compartidas por los configuradores (cine y A380)
 // ============================================================================
 
 export const easeInOutCubic = (t) =>
