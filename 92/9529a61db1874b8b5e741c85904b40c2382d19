@@ -1,0 +1,19 @@
+camp-nou/README.md
+  s_fda1e70b0d1170::t_998ee519812079 39,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "929529a61db1874b8b5e741c85904b40c2382d19",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
