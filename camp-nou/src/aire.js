@@ -63,7 +63,7 @@ export function air(scene,{time,solar},{zone,puffs,size,smoke,dust,motes=1400,re
    vec3 at=mod(position*uReach+drift-cameraPosition,uReach)-uReach*.5;
    vec4 p=viewMatrix*vec4(at+cameraPosition,1.);
    float d=length(at);
-   vLight=smoothstep(uReach*.5,uReach*.28,d)*smoothstep(.5,1.6,d)*(.35+.65*pow(.5+.5*sin(uTime*(.5+seed)+seed*120.),3.));
+   vLight=smoothstep(uReach*.5,uReach*.28,d)*smoothstep(.5,1.6,d)*(.35+.65*pow(max(.5+.5*sin(uTime*(.5+seed)+seed*120.),0.),3.));
    gl_Position=projectionMatrix*p;
    gl_PointSize=clamp(uPixel*(.006+.010*seed*seed)/max(.3,-p.z),1.6,uPixel*.007);
   }`,

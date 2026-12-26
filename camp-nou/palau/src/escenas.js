@@ -232,8 +232,10 @@ function concierto(g,{crest,time}){
    vColor=mod(floor(lugar.z/2.9+20.),3.)<.5?vec3(.75,.18,1.):mod(floor(lugar.z/2.9+20.),3.)<1.5?vec3(.15,.45,1.):vec3(.12,.62,1.);
    gl_Position=projectionMatrix*p;
   }`,
+  // En el borde del cono vLargo puede pasar de 1 por milésimas: sin el tope, pow()
+  // da un valor no válido y el resplandor lo extiende en cuadros negros.
   fragmentShader:`varying float vLargo,vCanto;varying vec3 vColor;
-  void main(){gl_FragColor=vec4(vColor*vCanto*.17*pow(1.-vLargo,1.7)*smoothstep(0.,.02,vLargo),1.);}`}))
+  void main(){gl_FragColor=vec4(vColor*max(vCanto,0.)*.17*pow(max(1.-vLargo,0.),1.7)*smoothstep(0.,.02,vLargo),1.);}`}))
  light.material.userData.skip=true;light.frustumCulled=false;light.renderOrder=5;tall.add(light)
  b.finish();steel.finish();glow.finish();drape.finish();rig.finish()
  // La maqueta acaba antes que la sala: los extremos del telón solo se ven desde dentro.

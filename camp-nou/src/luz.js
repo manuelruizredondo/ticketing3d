@@ -44,7 +44,7 @@ export const chairNight=`
   vec3 light=(nW.y>0.?campUp:side*.45)*w.y+(f<0.?campFront*-f:campBehind*f)+side*max(0.,1.-w.y-abs(f))+vec3(.045,.040,.052);
   // Los ojos corrigen el tinte de la luz: el gris del metal sigue siendo gris.
   light=mix(light,vec3(dot(light,vec3(.3,.45,.25))),.18+metalnessFactor*.9);
-  float fres=.045+.955*pow(1.-max(dot(nW,toEye),0.),5.);
+  float fres=.045+.955*pow(1.-clamp(dot(nW,toEye),0.,1.),5.);
   vec3 bounce=reflect(-toEye,nW);
   float rough=roughnessFactor;
   vec3 mirror=around(bounce,1.6+5.*rough)*min(1.,(light.r+light.g+light.b)*1.3+.15);

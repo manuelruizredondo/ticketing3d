@@ -59,7 +59,7 @@ const gloss=(rough,wood,plain)=>`
   tone=mix(1.,.95+.1*w.b,close);shine=${plain}*(.8+.4*w.r);`:`
   vec3 w=texture2D(uConcrete,campWorld.xz*.21).rgb,w2=texture2D(uConcrete,campWorld.zx*.037+.2).rgb;
   tone=mix(1.,.74+.5*w.r,.8*close)*(1.10-.2*w2.b);shine=.5+w2.r;`}
-  float fres=.035+.965*pow(1.-max(dot(n,toEye),0.),5.);
+  float fres=.035+.965*pow(1.-clamp(dot(n,toEye),0.,1.),5.);
   vec3 light=concierto(floorLight(campWorld.xz),.62);
   outgoingLight=outgoingLight*tone*light+mirrored(campWorld,reflect(-toEye,n),${rough})*fres*shine*mix(.35,1.,uDay);
   outgoingLight*=mix(1.5,1.,uDay);

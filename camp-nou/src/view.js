@@ -353,6 +353,9 @@ export class Viewer{
    this.composer=new EffectComposer(this.r,target)
    this.composer.setPixelRatio(this.r.getPixelRatio());this.composer.setSize(this.w,this.h)
    this.bloom=new UnrealBloomPass(new T.Vector2(this.w,this.h),...seen.bloom)
+   // Un píxel no válido no debe extenderse con el desenfoque del resplandor.
+   const high=this.bloom.materialHighPassFilter
+   high.fragmentShader=high.fragmentShader.replace('float v = luminance','if(!(dot(abs(texel.rgb),vec3(1.))<1e4))texel=vec4(0.,0.,0.,1.);\nfloat v = luminance')
    this.composer.addPass(new RenderPass(this.scene,this.camera));this.composer.addPass(this.bloom);this.composer.addPass(new OutputPass())
   }
   // Al elegir butaca se atenúa: el anillo de ledes queda junto a la primera fila.
