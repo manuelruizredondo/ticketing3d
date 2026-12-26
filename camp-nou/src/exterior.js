@@ -132,6 +132,8 @@ export function exterior(group,lights,crest){
  return facade
 }
 
+// De noche la plaza solo recibe el resplandor de la fachada y las farolas.
+export const dusk={value:1}
 // Plaza, alcorques y manzanas de fondo. Semilla fija para que el entorno no cambie al girar.
 export function plaza(group){
  const b=batch(group)
@@ -154,8 +156,13 @@ export function plaza(group){
  const pavement=ground.finish()
  pavement.material.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 plazaPoint;\n'+shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nplazaPoint=position;')
-  shader.fragmentShader='varying vec3 plazaPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.uniforms.uDusk=dusk
+  shader.fragmentShader='uniform float uDusk;\nvarying vec3 plazaPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec2 world=plazaPoint.xz;
+   float away=length(world*vec2(.94,1.));
+   vec3 lamp=vec3(1.,.72,.42)*pow(max(0.,1.-length(fract(world/26.)-.5)*1.7),3.)*.34;
+   vec3 spill=vec3(1.,.20,.30)*exp(-max(0.,away-78.)*.034)*.55+vec3(.16,.20,.62)*exp(-max(0.,away-78.)*.012)*.42;
+   outgoingLight*=mix(vec3(.045,.055,.11)+lamp+spill,vec3(1.),uDusk);
    vec2 sun=vec2(.51,-.249);
    vec2 q=abs((world-60.*sun)/vec2(140.5,121.3));
    vec2 v=abs((world-18.*sun)/vec2(137.65,118.4));
@@ -253,7 +260,26 @@ export function plaza(group){
   b.box(a+18,-.8,0,5.45,.21,1160,'#76777a')
   b.box(0,-.8,a+18,1160,.21,5.45,'#76777a')
  }
- blocks.finish();b.finish()
+ const night=(mat,windows)=>{
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.uDusk=dusk
+   shader.vertexShader='varying vec3 cityPoint;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ncityPoint=position;\n#ifdef USE_INSTANCING\ncityPoint=(instanceMatrix*vec4(position,1.)).xyz;\n#endif')
+   shader.fragmentShader='uniform float uDusk;\nvarying vec3 cityPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float near=exp(-max(0.,length(cityPoint.xz)-80.)*.026);
+    vec3 nightLight=vec3(.05,.065,.13)+vec3(.62,.20,.30)*near;
+    vec3 atNight=outgoingLight*nightLight;
+    ${windows?`
+    // Algunas ventanas encendidas: las celdas oscuras de la fachada.
+    vec2 cell=floor(vMapUv*8.);
+    float on=step(.62,fract(sin(dot(cell+floor(cityPoint.xz/36.),vec2(12.99,78.23)))*43758.5));
+    float glass=1.-smoothstep(.16,.42,texture2D(map,vMapUv).g);
+    atNight+=vec3(1.,.66,.30)*on*glass*.8;`:''}
+    outgoingLight=mix(atNight,outgoingLight,uDusk);
+    #include <opaque_fragment>`)
+  }
+  mat.customProgramCacheKey=()=>'plaza'+!!windows
+ }
+ night(blocks.finish().material,true);night(b.finish().material);night(tree.material)
 }
 
 export function cutaway(scene,lights){

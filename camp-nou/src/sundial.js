@@ -107,5 +107,5 @@ export function setupSun(state,onSun){
    close();button.focus();e.stopImmediatePropagation()
   }
  },true)
- return {refresh,close}
+ return {refresh,close,go:minute=>replace(state.sun.date,minute)}
 }

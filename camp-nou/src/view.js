@@ -9,11 +9,16 @@ import {exterior,plaza,cutaway} from './exterior.js'
 import {structure} from './shell.js'
 import {occlusion} from './picking.js'
 import {Seating} from './seating.js'
+import {Night} from './noche.js'
+import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
+import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js'
 const V=(x,y,z)=>new T.Vector3(x,y,z), UP=V(0,1,0),look=(p,q)=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(p,q,UP))
 const mix=(a,b,t)=>a+(b-a)*t
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 export class Viewer{
- constructor(el,crest,state,project,renderer){
+ constructor(el,crest,state,project,renderer,pixels){
   this.el=el;this.state=state;this.project=project
   this.r=renderer
   this.camera=new T.PerspectiveCamera(42,1,.04,2100)
@@ -23,9 +28,15 @@ export class Viewer{
   this.ground=new T.Group()
   this.scene.add(bowl,this.roof,this.ground)
   this.blocked=occlusion(structure(bowl,crest))
-  this.chairs=new Seating(bowl,crest)
-  this.amount=daylight(bowl)
   this.boards=canopy(this.roof,lights,crest)
+  const night=pixels&&new Night(pixels)
+  if(night){
+   night.take(bowl);night.take(this.roof)
+   if(!night.complete)console.warn('La luz de la noche no corresponde a esta geometría. Ejecuta blender/generar.sh')
+  }
+  this.roof.traverse(o=>{o.userData.roof=true})
+  this.chairs=new Seating(bowl,crest,night)
+  this.amount=daylight([bowl,this.roof],()=>this.draw())
   this.boards.draw=()=>this.draw()
   this.screens=on=>this.boards.enable(on)
   this.facade=exterior(this.scene,lights,crest)
@@ -72,6 +83,7 @@ export class Viewer{
   this.w=this.el.clientWidth;this.h=this.el.clientHeight
   this.r.setPixelRatio(Math.min(window.devicePixelRatio||1,this.w>1800?1.25:this.w>720?1.5:2))
   this.r.setSize(this.w,this.h,false)
+  if(this.composer){this.composer.setPixelRatio(this.r.getPixelRatio());this.composer.setSize(this.w,this.h)}
   this.camera.aspect=this.w/this.h
   if([.68,.748].includes(this.pitch))this.pitch=this.defaultPitch()
   this.mobile=this.w<=720
@@ -272,9 +284,24 @@ export class Viewer{
   }
   this.sky.position.copy(this.camera.position)
   this.boards.setVisible(this.roof.visible&&(this.preview||this.state.mode==='eye'||this.state.exterior)&&!document.hidden)
-  this.r.render(this.scene,this.camera)
+  if(this.chairs.step(t))this.draw()
+  if(this.glowing())this.glow()
+  else this.r.render(this.scene,this.camera)
   if(done)done()
   if((!this.anim?.kind||this.anim.kind==='focus')&&!this.preview)this.project(this)
+ }
+ // Resplandor de los focos y las líneas de color. Solo de noche y dentro.
+ glowing(){return !this.mobile&&this.sky.visible&&this.state.sun.day<.55}
+ glow(){
+  if(!this.composer){
+   const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4})
+   this.composer=new EffectComposer(this.r,target)
+   this.composer.setPixelRatio(this.r.getPixelRatio());this.composer.setSize(this.w,this.h)
+   this.bloom=new UnrealBloomPass(new T.Vector2(this.w,this.h),.42,.55,1.02)
+   this.composer.addPass(new RenderPass(this.scene,this.camera));this.composer.addPass(this.bloom);this.composer.addPass(new OutputPass())
+  }
+  this.bloom.strength=.42*(1-this.state.sun.day)
+  this.composer.render()
  }
  screen(v){
   const p=this.vec.set(...v).project(this.camera)

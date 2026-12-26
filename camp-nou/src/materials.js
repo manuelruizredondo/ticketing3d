@@ -6,7 +6,7 @@ export function tint(color,f=1){
  if(!palette.has(color))palette.set(color,new T.Color(color))
  return f===1?palette.get(color):palette.get(color).clone().multiplyScalar(f)
 }
-export function batch(parent,texture){
+export function batch(parent,texture,kind=''){
  const pos=[],rgb=[],uv=[],ix=[]
  function quad(a,b,c,d,co,u=0,v=0,w=1,h=1){
   const n=pos.length/3, ar=Array.isArray(co)
@@ -48,6 +48,8 @@ export function batch(parent,texture){
   if(texture)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(ix)
   const mesh=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,map:texture||null}))
+  // kind: 'concrete' recibe la textura de hormigón, 'led' y 'glow' emiten luz
+  mesh.material.userData.kind=kind
   parent.add(mesh)
   return mesh
  }

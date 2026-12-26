@@ -17,9 +17,9 @@ El directorio `../public/camp-nou` incluye la versión web lista para servir. De
 
 ## Simular el sol y la sombra
 
-Pulsa la hora en la maqueta o en la vista desde el asiento. El sector se abre con los colores originales del estadio. Activa **Sol y sombra** en la barra inferior para ver la exposición de cada butaca. Elegir un día, escribir una hora o arrastrar el reloj también activa los colores de exposición. Desactiva el interruptor para recuperar los colores originales sin cambiar la hora. **Ahora** usa la fecha y hora locales de Barcelona. Las butacas naranjas reciben sol directo y las azules quedan a la sombra. De noche se encienden los focos del campo.
+Pulsa la hora en la maqueta o en la vista desde el asiento. El sector se abre con los colores originales del estadio. Activa **Sol y sombra** en la barra inferior para ver la exposición de cada butaca. Elegir un día, escribir una hora o arrastrar el reloj también activa los colores de exposición. Desactiva el interruptor para recuperar los colores originales sin cambiar la hora. **Ahora** usa la fecha y hora locales de Barcelona. Las butacas naranjas reciben sol directo y las azules quedan a la sombra. De noche se encienden el anillo blanco, la galería y las líneas de color. El botón del sol o la luna cambia entre las 17:00 y las 22:30.
 
-La demostración empieza el próximo 21 de junio a las 17:00. Pulsa **Lateral** y **Ver sol en 225** o elige la **2.ª grada**. Compara el mediodía con las cinco de la tarde en la fila 10. Cuando todas las localidades disponibles tienen la misma iluminación, se sugiere un sector con otra exposición si hay un grupo libre que cumple los filtros. La propuesta permite revisar el precio y cambiar de sector sin elegir ninguna butaca.
+La demostración empieza el próximo 21 de junio a las 22:30, con el estadio iluminado. Para comparar sol y sombra pasa al día, pulsa **Lateral** y **Ver sol en 225** o elige la **2.ª grada**. Compara el mediodía con las cinco de la tarde en la fila 10. Cuando todas las localidades disponibles tienen la misma iluminación, se sugiere un sector con otra exposición si hay un grupo libre que cumple los filtros. La propuesta permite revisar el precio y cambiar de sector sin elegir ninguna butaca.
 
 Desde el asiento, abre el reloj para consultar el intervalo estimado de sol directo de esa localidad durante el día. El trazo amarillo sobre la escala horaria marca el intervalo. El simulador mantiene el día y la hora al cambiar de vista.
 
@@ -67,8 +67,23 @@ El último paso crea el archivo autónomo `Camp-Nou.html`. Los cambios de estilo
 | `src/sector.js` | Controles de la vista 3D, marcadores de fila, disponibilidad, grupos, teclado y alternativa para navegadores sin WebGL 2. |
 | `src/sun.js`, `src/sundial.js` | Reloj en hora local de Barcelona, trayectoria solar, sombras, intervalos y sugerencia de sector. |
 | `src/daylight.js` | Cielo, proyección de la luz solar e integración de la dispersión en el volumen iluminado. |
+| `src/noche.js`, `src/butaca.js` | Luz nocturna horneada y malla de la butaca. Se generan con Blender. |
 | `src/seating.js` | Butacas instanciadas, mosaicos, selección y nivel de detalle. |
 | `src/app.js` | Interacción, filtros, galería, recorrido y resumen. |
+
+### Lo que sale de Blender
+
+`blender/generar.sh` (Blender 4.4, Node y Python con `numpy` y `pillow`) regenera la butaca, las texturas y la luz de la noche.
+
+| Paso | Qué hace |
+| --- | --- |
+| `1_butaca.py` | Modela la butaca abatible y hornea su relieve y su oclusión en `butaca.webp`. Con `--foto` guarda las vistas de frente, lado y arriba. |
+| `2_texturas.py` | Hormigón y césped repetibles. |
+| `3_exportar.mjs` | Saca la geometría del estadio tal y como la construye `src`. |
+| `4_noche.py` | Ilumina el estadio con Cycles y guarda la luz de cada vértice y de cada zona de butacas. |
+| `5_empaquetar.py` | Lo convierte en `noche.webp`, `entorno.webp` y las demás imágenes. |
+
+La luz se guarda por vértice y en orden: si cambias la geometría de `shell.js`, `canopy.js`, `pitch.js` o `barriers.js`, ejecuta `blender/generar.sh <carpeta> luz`. Si no, la consola avisa de que no corresponde.
 
 Las pruebas comprueban la disponibilidad simulada de grupos, la separación entre las barandillas y las butacas, la altura libre bajo los voladizos, la selección de asientos visibles y las proporciones de vídeo. También comprueban los cambios de hora estacionales, la proyección sobre los voladizos, los intervalos de luz y el encuadre frontal de los 240 sectores y de cada fila en escritorio y en móvil vertical y horizontal. Verifican que la cámara sale del encuadre actual y se acerca sin retrocesos ni desplazamientos laterales a la butaca elegida, incluso después de ampliar la vista. Los controles de cámara respetan la preferencia del dispositivo de reducir el movimiento al cambiar de vista. El recorrido de presentación se inicia manualmente.
 

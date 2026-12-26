@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {rings,lips} from './sun.js'
+import {scale} from './noche.js'
+import {dusk} from './exterior.js'
 
 const [upper,lower]=rings.map(row=>row.map(v=>v.toFixed(2)))
 
@@ -11,6 +13,7 @@ const volume=`
 uniform float uDay;
 uniform vec4 uSolar;
 uniform float uSunUp;
+uniform vec3 uRoof;
 varying vec3 campWorld;
 vec2 onRoof(vec3 p) {
  return (p.xz+uSolar.xy*(${upper[0]}-p.y))/vec2(${upper[1]},${upper[2]});
@@ -51,6 +54,62 @@ float scatter(vec3 a,vec3 b){
  return min(air,112.)*falloff*shafts;
 }
 `
+// De noche manda la luz horneada en Blender: por vértice en la estructura y
+// por butaca en las gradas. Los focos y las líneas de color ya la incluyen.
+const nightHead=`
+uniform sampler2D uConcrete,uGrass,uAround;
+varying vec3 campNight;
+vec3 around(vec3 dir,float lod){
+ vec2 uv=vec2(atan(dir.x,-dir.z)*.15915494+.5,asin(clamp(dir.y,-1.,1.))*.31830989+.5);
+ vec3 c=textureLod(uAround,uv,lod).rgb;
+ return c*c*${scale.toFixed(1)};
+}
+`
+const flat3=`
+ vec3 dpx=dFdx(campWorld),dpy=dFdy(campWorld);
+ vec3 face=normalize(cross(dpx,dpy));
+ if(dot(face,cameraPosition-campWorld)<0.)face=-face;
+`
+// Hormigón: la textura se proyecta según hacia dónde mira cada cara.
+const concrete=flat3+`
+ float away=length(campWorld-cameraPosition);
+ float close=1.-smoothstep(18.,95.,away);
+ if(close>0.){
+  vec3 q=campWorld;
+  vec2 uvC=abs(face.y)>.6?q.xz:vec2(dot(q.xz,vec2(face.z,-face.x)),q.y);
+  vec3 c1=texture2D(uConcrete,uvC*.42).rgb,c2=texture2D(uConcrete,uvC.yx*.071+.37).rgb;
+  float grain=mix(1.,(.42+1.12*c1.r)*(1.12-.42*c2.b),close);
+  vec2 slope=vec2(dFdx(c1.g),dFdy(c1.g));
+  float relief=clamp(1.+(slope.x-slope.y)*2.4*(1.-smoothstep(3.,16.,away)),.6,1.45);
+  outgoingLight*=grain*relief;
+ }
+`
+const grass=`
+ {
+  float away=length(campWorld-cameraPosition),near1=1.-smoothstep(6.,60.,away),mid1=1.-smoothstep(50.,240.,away);
+  vec3 g1=texture2D(uGrass,campWorld.xz*.83).rgb,g2=texture2D(uGrass,campWorld.zx*.117+.31).rgb;
+  outgoingLight*=mix(vec3(1.),g1*vec3(4.6,2.55,6.2),near1*.8)*mix(1.,.55+1.35*g2.g,mid1*.7);
+ }
+`
+// Butaca de detalle: difusa con la luz de los tres lados y reflejos del
+// estadio entero sobre el plástico.
+const chairNight=`
+ {
+  vec3 nW=normalize((vec4(normal,0.)*viewMatrix).xyz);
+  vec3 toEye=normalize(cameraPosition-campWorld);
+  vec3 w=nW*nW;
+  float f=dot(nW,campBack);f=f*f*sign(f);
+  vec3 side=(campFront+campBehind)*.5;
+  vec3 light=(nW.y>0.?campUp:side*.45)*w.y+(f<0.?campFront*-f:campBehind*f)+side*max(0.,1.-w.y-abs(f))+vec3(.045,.040,.052);
+  // Los ojos corrigen el tinte de la luz: el gris del metal sigue siendo gris.
+  light=mix(light,vec3(dot(light,vec3(.3,.45,.25))),.18+metalnessFactor*.9);
+  float fres=.045+.955*pow(1.-max(dot(nW,toEye),0.),5.);
+  vec3 bounce=reflect(-toEye,nW);
+  float rough=roughnessFactor;
+  vec3 mirror=around(bounce,1.6+5.*rough)*min(1.,(light.r+light.g+light.b)*1.3+.15);
+  night=diffuseColor.rgb*light*campAO*5.6+mirror*mix(fres,.55,metalnessFactor)*(1.-.35*rough)*campAO*1.5;
+ }
+`
 const shading=`
  vec3 p=campWorld;
  float sun=sunlight(p);
@@ -64,9 +123,21 @@ const shading=`
  float grass=1.-smoothstep(.3,2.,p.y);
  flood+=grass*vec3(.62,.85,.58)*(1.-.27*length(p.xz/vec2(65.,51.)));
  vec3 lit=mix(vec3(.86,.89,1.)+.82*warmth,ambient+warmth,uDay);
- outgoingLight*=mix(flood,lit,day);
+ #if defined(CAMP_GLOW)
+  outgoingLight=night*mix(1.,.5,day);
+ #elif defined(CAMP_CHAIR)
+  outgoingLight=mix(night,outgoingLight*lit,day);
+ #else
+  #if defined(CAMP_NIGHT)||defined(CAMP_SEAT)
+   flood=(campNight+vec3(.034,.026,.060))*mix(2.1,1.,uDay);
+  #endif
+  outgoingLight*=mix(flood,lit,day);
+ #endif
  float litAir=scatter(cameraPosition,p)*.00077*uSunUp;
- outgoingLight+=mix(.17,1.,uDay)*(mix(vec3(1.,.882,.641),vec3(1.4,.615,.29),sunset)*litAir+vec3(.028,.039,.079)*farHaze*(.45+.55*day));
+ outgoingLight+=mix(.17,1.,uDay)*(mix(vec3(1.,.882,.641),vec3(1.4,.615,.29),sunset)*litAir+mix(vec3(.030,.020,.056),vec3(.028,.039,.079),day)*farHaze*(.45+.55*day));
+`
+const roofShading=`
+ outgoingLight*=mix(campNight*vec3(1.15),uRoof,uSolar.z);
 `
 // En planos cortos el plástico rojo y el amarillo del mosaico se
 // saturan bajo el sol. Se comprimen las altas luces conservando el tono.
@@ -74,26 +145,73 @@ const chairHighlights=`
  float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
  outgoingLight/=1.+.95*max(0.,peak-.54);
 `
-export function daylight(root){
- const amount={value:0,context:{value:1},params:{value:new T.Vector4(0,0,1,0)},up:{value:1},axis:{value:new T.Vector3(0,1,0)}}
- root.traverse(o=>{
+const loader=new T.TextureLoader()
+function asset(name,repeat=true){
+ const t=loader.load(window.CAMP_ASSETS?.[name]||'assets/'+name+'.webp',()=>asset.ready?.())
+ if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping
+ else t.wrapS=T.RepeatWrapping
+ t.anisotropy=8
+ return t
+}
+export const chairMap=()=>asset('butaca',false)
+export function daylight(roots,draw){
+ asset.ready=draw
+ const maps={uConcrete:{value:asset('hormigon')},uGrass:{value:asset('cesped')},uAround:{value:asset('entorno',false)}}
+ const amount={value:0,context:{value:1},params:{value:new T.Vector4(0,0,1,0)},up:{value:1},roof:{value:new T.Color(1,1,1)},axis:{value:new T.Vector3(0,1,0)}}
+ const seen=new Set()
+ for(const root of roots)root.traverse(o=>{
   const mat=o.material
-  if(!mat||mat.transparent)return
-  mat.customProgramCacheKey=()=>mat.userData.context?'sector-surroundings':mat.userData.chair?'seat-shell':'camp-geometry'
-  mat.onBeforeCompile=shader=>{
+  if(!mat||seen.has(mat)||o.isSprite||mat.transparent&&!o.userData.night)return
+  const {kind='',chair,context,skip}=mat.userData
+  if(skip)return
+  seen.add(mat)
+  const defines=[]
+  if(o.userData.night)defines.push('CAMP_NIGHT')
+  if(kind==='glow'||kind==='ring'||kind==='led')defines.push('CAMP_GLOW')
+  if(chair)defines.push('CAMP_CHAIR')
+  if(o.userData.lit)defines.push('CAMP_SEAT')
+  const head=defines.map(d=>'#define '+d+'\n').join('')
+  const roof=o.userData.roof
+  mat.customProgramCacheKey=()=>['camp',kind,chair,!!context,!!o.userData.night,!!o.userData.lit,!!roof].join()
+  const extra=mat.onBeforeCompile
+  mat.onBeforeCompile=(shader,r)=>{
+   extra?.call(mat,shader,r)
    shader.uniforms.uDay=amount
    shader.uniforms.uContext=amount.context
    shader.uniforms.uSolar=amount.params
    shader.uniforms.uSunUp=amount.up
-   shader.vertexShader='varying vec3 campWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   Object.assign(shader.uniforms,maps)
+   shader.uniforms.uRoof=amount.roof
+   shader.vertexShader=head+'varying vec3 campWorld,campNight;\n#ifdef CAMP_NIGHT\nattribute vec4 noche;\n#endif\n#ifdef CAMP_SEAT\nattribute vec3 luzArriba,luzFrente,luzDetras;varying vec3 campUp,campFront,campBehind,campBack;\n#endif\n'+shader.vertexShader.replace('#include <project_vertex>',`
     #include <project_vertex>
     vec4 campPosition=vec4(transformed,1.);
     #ifdef USE_INSTANCING
      campPosition=instanceMatrix*campPosition;
     #endif
     campWorld=(modelMatrix*campPosition).xyz;
+    campNight=vec3(0.);
+    #ifdef CAMP_NIGHT
+     campNight=noche.rgb*noche.rgb*${scale.toFixed(1)};
+    #endif
+    #ifdef CAMP_SEAT
+     campUp=luzArriba*luzArriba*${scale.toFixed(1)};campFront=luzFrente*luzFrente*${scale.toFixed(1)};campBehind=luzDetras*luzDetras*${scale.toFixed(1)};
+     campBack=normalize(instanceMatrix[2].xyz);
+     #ifndef CAMP_CHAIR
+      vec3 nS=normalize(mat3(instanceMatrix)*normal);
+      float fS=dot(nS,campBack);fS=fS*fS*sign(fS);
+      vec3 sideS=(campFront+campBehind)*.5;
+      campNight=(nS.y>0.?campUp:sideS*.45)*nS.y*nS.y+(fS<0.?campFront*-fS:campBehind*fS)+sideS*max(0.,1.-nS.y*nS.y-abs(fS));
+      campNight*=1.35;
+     #endif
+    #endif
    `)
-   shader.fragmentShader='uniform float uContext;\n'+volume+shader.fragmentShader.replace('#include <opaque_fragment>',shading+(mat.userData.context?'\noutgoingLight*=uContext;':mat.userData.chair?chairHighlights:'')+'\n#include <opaque_fragment>')
+   const night=kind==='ring'?'vec3 night=vec3(1.75,1.62,1.95);':kind==='led'?'vec3 night=outgoingLight*1.05;':kind==='glow'?'vec3 night=outgoingLight*1.15;':chair?'vec3 night=vec3(0.);'+chairNight:''
+   // De día, el anillo muestra los rótulos; de noche se funde a blanco.
+   const ring=kind==='ring'?'night=mix(night,outgoingLight*2.,uSolar.z);':''
+   shader.fragmentShader=head+'uniform float uContext;\n#ifdef CAMP_SEAT\nvarying vec3 campUp,campFront,campBehind,campBack;\n#endif\n'+volume+nightHead+shader.fragmentShader.replace('#include <opaque_fragment>',
+    (kind==='concrete'?concrete:kind==='grass'?grass:'')+night+ring+(roof?roofShading:shading)+(context?'\noutgoingLight*=uContext;':chair?chairHighlights:'')+
+    // En triángulos menores que un píxel la interpolación se sale de rango. Solo los focos pasan de 1.
+    '\noutgoingLight=clamp(outgoingLight,vec3(0.),vec3('+(defines.includes('CAMP_GLOW')?'6.':'1.')+'));\n#include <opaque_fragment>')
   }
  })
  return amount
@@ -113,7 +231,7 @@ export function sky(scene,light,ready){
    float cosine=max(dot(dir,sunAxis),0.);
    vec3 blue=mix(diffuseColor.rgb*1.1+vec3(.028,.045,.089),vec3(.57,.76,.98),.75*horizon);
    vec3 dusk=vec3(.12,.17,.34)+vec3(1.35,.395,.08)*exp(-4.*abs(dir.y))*(.36+.64*cosine);
-   vec3 night=vec3(.003,.007,.033)+vec3(.017,.029,.06)*horizon;
+   vec3 night=vec3(.030,.066,.150)+vec3(.075,.105,.135)*(1.-smoothstep(0.,.75,dir.y));
    vec3 star=vec3(1.,.93,.74)*(smoothstep(.99993,.999985,cosine)*3.+.16*pow(cosine,55.)+.9*pow(cosine,810.));
    diffuseColor.rgb=mix(night,mix(blue,dusk,uSolar.w)+star,uSolar.z);
   `)
@@ -128,21 +246,18 @@ export function sky(scene,light,ready){
 // Los focos se encienden al anochecer. Los videomarcadores son emisivos.
 export function lightRig(view){
  const {roof,amount,boards,facade,cap}=view
- const shell=[],lamps=[]
- roof.traverse(o=>{
-  if(o===boards.mesh)return
-  if(o.isSprite)lamps.push(o)
-  else if(o.material)shell.push(o.material)
- })
+ const lamps=[]
+ roof.traverse(o=>{if(o.isSprite)lamps.push(o)})
  return sun=>{
   const {day,warm,x,y,z,dx,dz}=sun
   amount.params.value.set(dx,dz,day,warm)
   amount.up.value=Math.min(1,Math.max(0,y*9))
   amount.axis.value.set(x,y,z)
-  for(const mat of shell)mat.color.setRGB(.085+.915*day,.128+.872*day-.21*warm*day,.246+.754*day-.37*warm*day)
+  amount.roof.value.setRGB(1,1-.21*warm,1-.37*warm)
   for(const lamp of lamps)lamp.material.opacity=.28+(1-day)*.72
   view.haze.color.setRGB(.024+.61*day,.036+.704*day,.082+.78*day)
-  view.facadeTint=new T.Color().setRGB(.28+.72*day,.37+.63*day-.12*warm,.59+.41*day-.22*warm)
+  dusk.value=day
+  view.facadeTint=new T.Color().setRGB(.62+.38*day,.52+.48*day-.12*warm*day,.84+.16*day-.22*warm*day)
   facade.material.color.copy(view.facadeTint).multiplyScalar(cap.visible?.62:1)
   view.chairs.sun.position.set(75*x,Math.max(7,75*y),75*z)
   view.chairs.sun.intensity=.7+1.33*day

@@ -1,11 +1,49 @@
 import {N,levels,layout,soffit} from './layout.js'
 import {P,tint,batch,ledTexture} from './materials.js'
+import {Color} from 'three'
 import {pitch} from './pitch.js'
 import {opening,barriers} from './barriers.js'
+// Luces de la noche. Los valores superan 1 porque son focos de luz: iluminan
+// la grada en el horneado de Blender y crean el resplandor en pantalla.
+const red=[2.6,.10,.07],blue=[.24,.20,3.3],warm=[1.9,1.16,.42],white=[2.1,1.95,2.3]
+const hue=(c,f=1)=>tint(new Color(...c),f)
+// Galería abierta bajo la segunda grada: costillas de hormigón rematadas con una
+// línea de luz, roja o azul, y el vestíbulo iluminado al fondo.
+export const gallery={floor:levels[0].h+levels[0].rise*(levels[0].rows-1),from:levels[0].base+levels[0].rows*levels[0].depth,back:27.1,ribs:N*2}
+const under=d=>11.55+(d-19.37)*.4738
+const wave=t=>11.36+1.95*t*t*(3-2*t)+.16*Math.sin(t*Math.PI*2)
+function concourse(wall,glow,ring){
+ const {floor,from,back,ribs}=gallery
+ ring(from,floor,back,floor,['#5c6072','#5c6072','#7d766f','#7d766f'],{n:N*4})
+ ring(back,floor,back,floor+.32,'#4a4650',{n:N*4})
+ ring(back,11.62,back,under(back),'#b9a78c',{n:N*4})
+ for(let i=0;i<ribs;i++){
+  const u=i*N/ribs,next=(i+1)*N/ribs,w=.055
+  // Fondo: pilastra de color, puerta iluminada y paño claro.
+  for(let k=0;k<4;k++){
+   const a=u+w+(next-u-w)*k/4,b=u+w+(next-u-w)*(k+1)/4
+   if(k===1||k===2)glow.quad(P(a,back,floor+.32),P(b,back,floor+.32),P(b,back,11.62),P(a,back,11.62),[hue(warm,.34),hue(warm,.34),hue(warm,.9),hue(warm,.9)])
+   else wall.quad(P(a,back,floor+.32),P(b,back,floor+.32),P(b,back,11.62),P(a,back,11.62),'#e2cf9f')
+  }
+  glow.band(back-.5,11.72,back-.38,11.72,hue(warm,1.7),{n:1,start:u+w*2,end:next-w})
+  const pillar=i%2?red:blue
+  glow.quad(P(u-w*.5,back-.28,floor),P(u+w*.5,back-.28,floor),P(u+w*.5,back-.28,11.6),P(u-w*.5,back-.28,11.6),hue(pillar,.42))
+  for(const k of [-1,1])wall.quad(P(u+k*w*.5,back-.28,floor),P(u+k*w*.5,back,floor),P(u+k*w*.5,back,11.6),P(u+k*w*.5,back-.28,11.6),'#5b5560')
+  // Costilla en ménsula y su línea de luz.
+  const steps=12,d=t=>19.62+(back-19.62)*t
+  for(let j=0;j<steps;j++){
+   const t=j/steps,v=(j+1)/steps,da=d(t),db=d(v),ya=wave(t),yb=wave(v)
+   if(da>=21.6)for(const k of [-1,1])wall.quad(P(u+k*.034,da,ya),P(u+k*.034,db,yb),P(u+k*.034,db,under(db)),P(u+k*.034,da,under(da)),['#8b8490','#8b8490','#4b4754','#4b4754'])
+   if(da>=21.6)wall.quad(P(u-.034,da,ya),P(u+.034,da,ya),P(u+.034,db,yb),P(u-.034,db,yb),'#77717f')
+   if(j<steps-1)glow.beam(P(u,da,ya-.07),P(u,db,yb-.07),.062,hue(i%2?red:blue))
+  }
+ }
+}
 export function structure(scene,crest){
- const wall=batch(scene),ads=ledTexture(crest),ribbon=batch(scene,ads),mono=ledTexture(crest,true)
+ const wall=batch(scene,null,'concrete'),ads=ledTexture(crest),ribbon=batch(scene,ads,'led'),halo=batch(scene,ads,'ring'),mono=ledTexture(crest,true)
+ const glow=batch(scene,null,'glow')
  pitch(scene,ads)
- const desk=batch(scene,mono)
+ const desk=batch(scene,mono,'led')
  const ring=(d,y,d2,y2,c,op)=>wall.band(d,y,d2,y2,c,op)
  ring(-.04,-.3,1,.65,'#09162e')
  for(let l=0;l<levels.length;l++){
@@ -54,28 +92,35 @@ export function structure(scene,crest){
    ring(base-.4,h+.055,base+.1,h+.055,'#b3c5e1')
    ring(base-.27,h-1,base-.27,h-.87,'#a6bfe1')
    ring(edge,lip,end,lip,['#252840','#252840','#151725','#151725'])
-   ring(end,lip,base+6,bottom-.6,'#10182b')
-   ring(end-.35,lip-.016,end-.22,lip-.016,'#b7bace')
-   if(l<3)ribbon.band(base-.34,h-.8,base-.34,h+.012,'#ffffff',{repeat:l===1?22:34})
+   if(l===1)concourse(wall,glow,ring)
+   else ring(end,lip,base+6,bottom-.6,'#10182b')
+   glow.band(end-.35,lip-.016,end-.22,lip-.016,hue(l===1?white:warm,l===1?.7:.8))
+   if(l===1){
+    // Anillo blanco de ledes: la luz que domina el estadio de noche.
+    halo.band(base-.34,h-.8,base-.34,h+.012,'#ffffff',{repeat:22})
+    for(let i=0;i<20;i++)glow.box(...P(i*2.4+.6,base-.62,h-1.22),.34,.2,.34,hue([5.2,4.5,3.4]),0)
+   }else if(l<3)ribbon.band(base-.34,h-.8,base-.34,h+.012,'#ffffff',{repeat:34})
    else desk.band(base-.34,h-.8,base-.34,h+.012,'white',{repeat:24})
    if(l>=2){
     let u=base+2.25
-    ring(u,bottom-.05,u,h-.74,(a,b,i)=>['#13243a','#23344b','#1d273b','#202434','#443943','#11233e','#293142'][i%7],{n:N*14})
-    ring(u-.2,h-1.42,u-.2,h-1.35,'#ffd392')
+    // Palcos con las luces encendidas: cada ventana tiene la suya.
+    glow.band(u,bottom-.05,u,h-.74,(a,b,i)=>hue([[1.5,.92,.42],[1.2,.86,.52],[.28,.22,.24],[1.6,1.05,.55],[.75,.5,.36],[.2,.24,.42],[1.3,.8,.34]][(i*5+(i>>3))%7],.42),{n:N*14})
+    glow.band(u-.2,h-1.42,u-.2,h-1.35,hue(warm,1.1))
     ring(u-.15,h-1.25,u-.15,h-1.14,'#5790c8')
     ring(u-.05,h-1.12,u-.05,h-.7,'#0d162a')
    }
    for(let s=0;s<N*3;s++){
     let k=s/3
-    if(l===1)wall.beam(P(k,base+3.1,8.52),P(k,base+3.1,12.2),.48,'#32384c')
-    else wall.beam(P(k,base+2,bottom),P(k,base+2,h-.8),.166,'#161521')
+    if(l!==1)wall.beam(P(k,base+2,bottom),P(k,base+2,h-.8),.166,'#161521')
    }
   }
  }
  ring(69.95,49,70.5,53.42,'#1c2948')
  ring(70.03,49.05,70.03,49.7,'#152041')
  desk.band(70.02,49.95,70.08,50.98,'white',{repeat:26})
- ring(70.25,52.07,70.26,52.3,'#839ac0')
+ glow.band(70.25,52.07,70.26,52.3,hue(warm,1.2))
  ring(70.3,52.85,70.32,53.1,'#e0ebff')
- return [wall.finish(),desk.finish(),ribbon.finish()]
+ const light=glow.finish()
+ light.name='glow'
+ return [wall.finish(),desk.finish(),ribbon.finish(),halo.finish()]
 }

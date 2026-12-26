@@ -66,6 +66,7 @@ function displays(group,crest){
  }
  support.finish()
  const screen=front.finish()
+ screen.material.userData.skip=true
  return new Boards(screen,maps)
 }
 export function canopy(parent,lights,crest){

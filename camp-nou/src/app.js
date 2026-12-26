@@ -3,6 +3,7 @@ import {setupSun,seatLight,momentLabel} from './sundial.js'
 import {sectorPlan} from './sector.js'
 import {WebGLRenderer} from 'three'
 import {Viewer} from './view.js'
+import {readNight} from './noche.js'
 import {P} from './materials.js'
 import {icon as I} from './icons.js'
 import {areas,levels,zone,wrap,clamp,place,side,occupied,proposal,nearest,code,cost,sectors} from './layout.js'
@@ -11,15 +12,25 @@ const canvas=$('#scene'),root=$('#viewer'),dialog=$('#modal'),dock=$('#dock'),pi
 const spot=$('#spot')
 const today=barcelonaNow().date
 const summer=Number(today.slice(0,4))+(today.slice(5)>'06-21'?1:0)+'-06-21'
-const st={tint:false,sun:solarDay(summer).at(17*60),mode:'map',n:2,l:1,s:24,seats:[],row:1,focus:null,flat:false,exterior:false,screens:false,max:345,level:-1,grid:false}
+// El estadio se abre de noche, con las luces encendidas.
+const nightTime=22*60+30,dayTime=17*60
+const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,l:1,s:24,seats:[],row:1,focus:null,flat:false,exterior:false,screens:false,max:345,level:-1,grid:false}
 let view,drag,renderer,hover,toastTimer,zoneHover,reference=0,gl=true,tour=null,plan=null
 const dial=setupSun(st,()=>{
  view?.setSun(st.sun)
- st.tint=true
+ st.tint=st.sun.day>.5
+ paintSwitch()
  if(st.grid){plan?.clear();plan?.light()}
  else if(atMap())updateZoneLight()
  else if(isEye())announceSeat()
 })
+const dark=()=>st.sun.day<.5
+function paintSwitch(){
+ const b=$('#controls [data-action=light]')
+ if(!b)return
+ b.innerHTML=I(dark()?'sun':'moon')
+ b.title=dark()?'Ver de día':'Ver de noche';b.setAttribute('aria-label',b.title)
+}
 const euros=n=>n+' €'
 const btn=(a,t,cls='',attrs='')=>'<button data-action="'+a+'" class="'+cls+'" '+attrs+'>'+t+'</button>'
 const ico=(a,i,t,cls='circle',attrs='')=>btn(a,I(i),cls,'title="'+t+'" aria-label="'+t+'" '+attrs)
@@ -61,7 +72,7 @@ function render(){
  }).join('')
  const switcher=(a,icon,text,sel)=>btn(a,I(icon,17)+text,sel?'on':'','aria-pressed="'+sel+'"')
  $('#lower').innerHTML=atMap()&&gl?'<div class="switch">'+switcher('3d','cube','3D',!st.flat&&!st.exterior)+switcher('2d','map','2D',st.flat)+switcher('outside','stadium','Exterior',st.exterior)+'</div>':isEye()?'<div class="switch">'+switcher('roof','stadium',st.roof?'Campo':'Cubierta',!!st.roof&&!st.display)+switcher('screens','screen','Ver pantalla',!!st.display&&!!st.screens)+'</div>':''
- $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar'):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
+ $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
  pins.innerHTML='';numbers.innerHTML='';strip.innerHTML=''
  floor.hidden=gl&&!st.grid
  if(atMap())renderMap()
@@ -129,7 +140,8 @@ async function load(){
  const crest=$('#crest');await crest.decode().catch(()=>{})
  try{
   renderer=new WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
-  view=new Viewer(canvas,crest,st,project,renderer)
+  const pixels=await readNight(window.CAMP_ASSETS?.noche||'assets/noche.webp').catch(e=>{console.warn(e);return null})
+  view=new Viewer(canvas,crest,st,project,renderer,pixels)
  }catch(err){console.error(err);gl=false;canvas.hidden=true;st.flat=true}
  render()
  if(!gl)note('WebGL 2 no está disponible. Se ha activado la vista simplificada.')
@@ -460,6 +472,7 @@ document.addEventListener('click',async e=>{
   case 'screens':
    st.roof=st.display=st.screens=true;view.screens(true)
    view.aimRoof(true,true);fly(810);render();break
+  case 'light':dial.go(dark()?dayTime:nightTime);say(dark()?'De noche, con las luces encendidas':'De día');break
   case 'media':openMedia();break
   case 'videoFile':$('#videoFile').click();break
   case 'toggleVideo':view.boards.toggle();break

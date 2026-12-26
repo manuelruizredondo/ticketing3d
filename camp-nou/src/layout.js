@@ -1,5 +1,5 @@
 // Cada posición se expresa en metros. El eje X sigue la línea de banda.
-export const eyeHeight=1.24,numberHeight=.756
+export const eyeHeight=1.24,numberHeight=.66
 export const N=48, TAU=2*Math.PI, step=TAU/N
 export const wrap=(v,m=N)=>(v%m+m)%m
 export const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))

@@ -55,6 +55,9 @@ function grass(){
 }
 export function pitch(parent,ad){
  const field=billboard(parent,grass(),0,.012,0,120,80)
+ // Con cuadrícula, para que recoja la luz horneada de la noche.
+ field.geometry=new T.PlaneGeometry(120,80,60,40)
+ field.material.userData.kind='grass'
  field.rotation.x=-Math.PI/2
  field.material.polygonOffset=true;field.material.polygonOffsetUnits=-1;field.material.polygonOffsetFactor=-.25
  const b=batch(parent),lights=batch(parent,ad)
