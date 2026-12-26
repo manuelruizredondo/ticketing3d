@@ -1,0 +1,45 @@
+camp-nou/palau/README.md
+  s_fda1e70b0d1170::t_14dbbe508a144e 30-31
+camp-nou/palau/blender/5_exterior.mjs
+  s_fda1e70b0d1170::t_b99c9b6861068d 1-25
+camp-nou/palau/blender/6_exterior.py
+  s_fda1e70b0d1170::t_ce41c61576bc87 1-84
+camp-nou/palau/blender/7_empaquetar_exterior.py
+  s_fda1e70b0d1170::t_fe4df454dde4b9 1-17
+camp-nou/palau/blender/exterior.json
+  s_fda1e70b0d1170::t_26337a68883ea8 1
+camp-nou/palau/blender/exterior.sh
+  s_fda1e70b0d1170::t_5c57a08a48b84f 1-8
+camp-nou/palau/src/exterior.js
+  s_fda1e70b0d1170::t_43c67a3b557a09 6-7
+camp-nou/palau/src/fachada.js
+  s_fda1e70b0d1170::t_df16e09476d35d 1-297
+camp-nou/palau/src/fuera.js
+  s_fda1e70b0d1170::t_0e0e192bb42dea 1-206
+camp-nou/palau/src/recinto.js
+  s_fda1e70b0d1170::t_b31f6ad3b7faec 5,23-24
+camp-nou/palau/test/fachada.test.js
+  s_fda1e70b0d1170::t_e40f261ccc787b 1-27
+camp-nou/src/app.js
+  s_fda1e70b0d1170::t_362e3c0d7329bb 101-103,386-388,391,570-579,582,591
+camp-nou/src/exterior.js
+  s_fda1e70b0d1170::t_68ecec9a6ffdff 285
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_016320efbcf84c 10,63-64,116-120,124,248-250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2cb9935a417b2e0011d86724fcc90178303e9899",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
