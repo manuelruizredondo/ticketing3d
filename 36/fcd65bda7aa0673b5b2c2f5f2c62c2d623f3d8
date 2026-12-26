@@ -1,0 +1,31 @@
+camp-nou/README.md
+  s_fda1e70b0d1170::t_d60f6822f8559a 39-46,49
+camp-nou/portable.mjs
+  s_fda1e70b0d1170::t_e2b97409268921 6
+camp-nou/src/app.js
+  s_fda1e70b0d1170::t_ef8ff1be288958 17,68,329,336-338,351,353,369,675,705
+camp-nou/src/canopy.js
+  s_fda1e70b0d1170::t_1a86a7616b8a75 40-41,43,47
+camp-nou/src/screens.js
+  s_fda1e70b0d1170::t_5cfd5eef845489 44-45,63,68-71,80-81,126-127,131,138-139,147,155-156,164
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_6178d204ba1076 42-43
+public/camp-nou/selector.js
+  s_fda1e70b0d1170::t_41705a04bb1573 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "36fcd65bda7aa0673b5b2c2f5f2c62c2d623f3d8",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
