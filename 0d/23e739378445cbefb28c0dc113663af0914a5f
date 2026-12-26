@@ -1,0 +1,113 @@
+camp-nou/README.md
+  s_fda1e70b0d1170::t_584c9a040e6e14 5-6,104
+camp-nou/package.json
+  s_fda1e70b0d1170::t_ead3528150246d 7
+camp-nou/palau/README.md
+  s_fda1e70b0d1170::t_7c44f45bdf4642 1-29
+camp-nou/palau/blender/1_parquet.py
+  s_fda1e70b0d1170::t_39f59a3ee34e1f 1-24
+camp-nou/palau/blender/2_exportar.mjs
+  s_fda1e70b0d1170::t_eb1cd026feb995 1-54
+camp-nou/palau/blender/3_luz.py
+  s_fda1e70b0d1170::t_be73a88f8d0fd6 1-108
+camp-nou/palau/blender/4_empaquetar.py
+  s_fda1e70b0d1170::t_3674bb3ed09a66 1-22
+camp-nou/palau/blender/generar.sh
+  s_fda1e70b0d1170::t_52f7412bb26c65 1-9
+camp-nou/palau/capas.mjs
+  s_fda1e70b0d1170::t_751792ef242269 1-18
+camp-nou/palau/registro.mjs
+  s_fda1e70b0d1170::t_0e6a7afdc20c43 1-2
+camp-nou/palau/src/assets.js
+  s_fda1e70b0d1170::t_7f519f61d2d298 1-6
+camp-nou/palau/src/barriers.js
+  s_fda1e70b0d1170::t_31d8b54812d45a 1-80
+camp-nou/palau/src/canopy.js
+  s_fda1e70b0d1170::t_25b81fe73434ed 1-107
+camp-nou/palau/src/colores.js
+  s_fda1e70b0d1170::t_5f3a68626ff652 1-13
+camp-nou/palau/src/daylight.js
+  s_fda1e70b0d1170::t_e4a78eb24ddfe0 1-67
+camp-nou/palau/src/exterior.js
+  s_fda1e70b0d1170::t_6756427736f076 1-44
+camp-nou/palau/src/layout.js
+  s_fda1e70b0d1170::t_265b2c21aa0f5e 1-306
+camp-nou/palau/src/letreros.js
+  s_fda1e70b0d1170::t_51c2e1c065ad09 1-69
+camp-nou/palau/src/luzpista.js
+  s_fda1e70b0d1170::t_30d6e55f755971 1-58
+camp-nou/palau/src/pitch.js
+  s_fda1e70b0d1170::t_284d95b04e3ca6 1-101
+camp-nou/palau/src/recinto.js
+  s_fda1e70b0d1170::t_85e89700bf19cf 1-25
+camp-nou/palau/src/shell.js
+  s_fda1e70b0d1170::t_e3a52b31df93f9 1-227
+camp-nou/palau/src/sun.js
+  s_fda1e70b0d1170::t_be81d1288631e6 1-20
+camp-nou/palau/src/sundial.js
+  s_fda1e70b0d1170::t_c72c6728aa795a 1-7
+camp-nou/palau/test/camara.test.js
+  s_fda1e70b0d1170::t_b2e07f78a0e23a 1-40
+camp-nou/palau/test/planta.test.js
+  s_fda1e70b0d1170::t_ab97e225f924d1 1-48
+camp-nou/rollup.config.js
+  s_fda1e70b0d1170::t_0e288403ef5b99 2,5,7-14
+camp-nou/src/app.js
+  s_fda1e70b0d1170::t_ed06db5060197e 1,21,32-33,83,93-94,127,130,133,204,209,213,256,301,315,370,403,407-409,411-412,415,418,448-449,457,460,481,564,580,594,687,692,698-699,704,715-716,719-720,729-730,732
+camp-nou/src/colores.js
+  s_fda1e70b0d1170::t_043fb907043bd8 1-72
+camp-nou/src/daylight.js
+  s_fda1e70b0d1170::t_6250858ec51cee 4,6,96,123
+camp-nou/src/grupos.js
+  s_fda1e70b0d1170::t_633339497681c7 2,4
+camp-nou/src/layout.js
+  s_fda1e70b0d1170::t_ece633ce5d19b7 206-207
+camp-nou/src/luz.js
+  s_fda1e70b0d1170::t_2680eeed4fd517 1-94
+camp-nou/src/recinto.js
+  s_fda1e70b0d1170::t_6e02da2b91e781 1-32
+camp-nou/src/screens.js
+  s_fda1e70b0d1170::t_f412af232164ed 3-6,8,18,47,71
+camp-nou/src/seating.js
+  s_fda1e70b0d1170::t_093af25559a5fe 6-7,166,176,184,187
+camp-nou/src/section-camera.js
+  s_fda1e70b0d1170::t_92e4e48b8bc2ca 2-3,10,14-15,32,50,55
+camp-nou/src/sector.js
+  s_fda1e70b0d1170::t_c9beb935053624 1,3,37,40-41,46,88,94-95,99,172,184-185,216-221,232,248
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_67e3234e3cfe8c 5,20-21,24,50-51,55,64,121,126-127,166,169-171,175,180,186-187,286,336,340,365,378-379
+index.html
+  s_fda1e70b0d1170::t_97b83c969cc7aa 7,11
+netlify.toml
+  s_fda1e70b0d1170::t_6bd3b11571aa5b 25-29
+public/camp-nou/selector.js
+  s_fda1e70b0d1170::t_e840f5a6858c2c 1,6,12
+public/palau/index.html
+  s_fda1e70b0d1170::t_52692f654d7f80 1-47
+public/palau/selector.js
+  s_fda1e70b0d1170::t_fc3d03687b792d 1-12
+src/App.jsx
+  s_fda1e70b0d1170::t_4694971b98a248 7,11-12,22,31,38
+src/ArenaConfigurator.jsx
+  s_fda1e70b0d1170::t_e61551fe1866c6 1-7
+src/Landing.jsx
+  s_fda1e70b0d1170::t_f696f515b271d4 38-47,93
+src/StadiumConfigurator.jsx
+  s_fda1e70b0d1170::t_2718763605bc03 4-5,8,11-15,32-33,35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0d23e739378445cbefb28c0dc113663af0914a5f",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
