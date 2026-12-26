@@ -1,0 +1,87 @@
+camp-nou/blender/6_gente.py
+  s_fda1e70b0d1170::t_2744c7ece49acd 1-159
+camp-nou/palau/src/recinto.js
+  s_fda1e70b0d1170::t_085a8b71ad45aa 3
+camp-nou/palau/test/enlace.test.js
+  s_fda1e70b0d1170::t_6b6f0b6b4728ab 1-19
+camp-nou/src/app.js
+  s_fda1e70b0d1170::t_f0a3173af654d6 12,22,95,166,198-199,205-257,276,510,551,590-594
+camp-nou/src/enlace.js
+  s_fda1e70b0d1170::t_cfe51098f5d81e 1-26
+camp-nou/src/gente.js
+  s_fda1e70b0d1170::t_d1760000905ff8 1-215
+camp-nou/src/icons.js
+  s_fda1e70b0d1170::t_1f958a480ffa3f 28-30
+camp-nou/src/persona.js
+  s_fda1e70b0d1170::t_286cd2ba554d85 1-2
+camp-nou/src/pitch.js
+  s_fda1e70b0d1170::t_0764b3c8469568 88-89
+camp-nou/src/recinto.js
+  s_fda1e70b0d1170::t_183e0a29826719 3
+camp-nou/src/seating.js
+  s_fda1e70b0d1170::t_2a79066e49536e 403
+camp-nou/src/shell.js
+  s_fda1e70b0d1170::t_2d19a9a6844588 65,77,87,98
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_fe3340f5fb80c0 16,50,80,93,225-227,331-340,357-372
+camp-nou/test/enlace.test.js
+  s_fda1e70b0d1170::t_499d115b8eff59 1-19
+index.html
+  s_fda1e70b0d1170::t_6560c3ce4b3924 5,9,13-18,22
+public/camp-nou/selector.js
+  s_fda1e70b0d1170::t_e7d84fef4fa842 1,6,12
+public/camp-nou/style.css
+  s_fda1e70b0d1170::t_97b60c38996e6f 783-804
+public/palau/selector.js
+  s_fda1e70b0d1170::t_11b973c23fdd7f 1,6,12
+src/AtlasExplorer.jsx
+  s_fda1e70b0d1170::t_2f9fc474430e9a 5,7-9,36,48-49,72-76,188-216,253-260,282-283,287-290,293-296,318-325
+src/CinemaConfigurator.jsx
+  s_fda1e70b0d1170::t_9addd9c25f50bb 11-12,14-15,54-55,161,172,191-197,394-396,478-480,788-796,1771-1782,1930-1951,2014-2029,2070-2073,2075-2085,2087,2092,2105,2111,2239,2273,2366,2388,2395,2403-2404,2409,2418-2419,2422,2425
+src/SeatCompare.jsx
+  s_fda1e70b0d1170::t_7f4c1ea02a2237 1-125
+src/SpaceHeader.jsx
+  s_fda1e70b0d1170::t_0fcd22e77aadaa 1-41
+src/StadiumConfigurator.jsx
+  s_fda1e70b0d1170::t_37d73278844dab 1,11-13,20-27,43-44,46
+src/atlas.css
+  s_fda1e70b0d1170::t_80e2dc7d9ce659 1,3-5,8,16,19-26,34-35,39,65-67,69,84,97,106,123,147,154,156,162,164,168,173-174,177,185,195,202,213
+src/atlasScene.js
+  s_fda1e70b0d1170::t_b6efd862413210 5,38,149-173,206,267,865-875
+src/compare.css
+  s_fda1e70b0d1170::t_26809f108602eb 1-43
+src/panel.css
+  s_fda1e70b0d1170::t_9f6ebffa6acbd6 2-4,8-12,15-20,23-26,28-167,169-170,174
+src/shared.jsx
+  s_fda1e70b0d1170::t_e92bcae008433d 2,12-29,274-281,344,346,348-358,360-363,383,390
+src/space.css
+  s_692109504ef6cd::t_8d334b1a7c41b5 1-56
+src/tokens.css
+  s_fda1e70b0d1170::t_e65ff955ea4b96 1-18
+vite.config.js
+  s_fda1e70b0d1170::t_c3216b792b8e96 2-3,12-35,38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d9497c6572e8467b5d2a338238e062aee9bfdc8f",
+  "prompts": {},
+  "sessions": {
+    "s_692109504ef6cd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ef65f5e-818e-466b-9123-81b8f7fc6714",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    },
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
