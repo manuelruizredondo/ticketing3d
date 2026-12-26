@@ -63,7 +63,9 @@ export function barriers(l){
    add(P(u,d,y+.85),P(u,d+depth,y+rise+.85),.04,'#a7aab2');add(P(u,d,y),P(u,d,y+.85),.034,post);add(P(u,d+depth,y+rise),P(u,d+depth,y+rise+.85),.034,post)
   }
  }
- return rails
+ // Dos tramos seguidos comparten el poste de la unión: se queda uno.
+ const seen=new Set()
+ return rails.filter(({a,b})=>{const k=[...a,...b].map(v=>Math.round(v*50)).join();return !seen.has(k)&&seen.add(k)})
 }
 // Extremos de fila que no tocan a otro sector, agrupados por filas seguidas.
 export function open(l){

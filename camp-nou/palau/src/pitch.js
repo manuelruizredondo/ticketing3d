@@ -45,6 +45,8 @@ const plane=(parent,mat,w,h,y,nx,nz)=>{
 }
 export function pitch(parent,crest){
  const ground=new T.MeshBasicMaterial({color:'#d9d6d0'});ground.userData.kind='suelo'
+ // El parqué va 12 mm por encima: el suelo se aparta para que no se mezclen de lejos.
+ Object.assign(ground,{polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:16})
  plane(parent,ground,...area,0,4,4)
  const wood=new T.MeshBasicMaterial({map:court(crest)});wood.userData.kind='parquet'
  plane(parent,wood,...field,.012,4,4)
@@ -57,8 +59,8 @@ export function pitch(parent,crest){
    led.quad([-k*X,.04,z],[k*X,.04,z],[k*X,y,z],[-k*X,y,z],'#ffffff',.5-X/L,0,.5+X/L,1)
    for(const [p,q] of [[-Z,-G],[G,Z]])led.quad([x,.04,-k*p],[x,.04,-k*q],[x,y,-k*q],[x,y,-k*p],'#ffffff',.5+p/L,0,.5+q/L,1)
   }
-  b.box(0,.4,j*(boards.z+.08),31.3,.82,.13,'#0b0d14')
-  for(const q of [-1,1])b.box(j*(boards.x+.08),.4,q*(9.4+boards.gap)/2,.13,.82,9.4-boards.gap,'#0b0d14')
+  b.box(0,.4,j*(boards.z+.08),31.3,.82,.1,'#0b0d14')
+  for(const q of [-1,1])b.box(j*(boards.x+.08),.4,q*(9.4+boards.gap)/2,.1,.82,9.4-boards.gap,'#0b0d14')
   // Canasta: contrapeso acolchado, brazo, tablero, aro y red.
   const p=x=>j*x
   b.box(p(16.45),.62,0,1.05,1.2,1.15,'#14307f');b.box(p(16.45),.14,0,1.25,.28,1.35,'#1a1c24')
@@ -79,7 +81,7 @@ export function pitch(parent,crest){
   }
   // Reloj de posesión.
   b.box(p(13),4.42,0,.22,.56,.78,'#0a0b10');steel.beam([p(13),3.95,0],[p(13),4.2,0],.06,'#c9ccd2')
-  const seg=(z,h,w,t)=>{for(const s of [-1,1])clock.quad([p(13)+s*.115,h,z-w/2],[p(13)+s*.115,h,z+w/2],[p(13)+s*.115,h+t,z+w/2],[p(13)+s*.115,h+t,z-w/2],'#ff2a1c')}
+  const seg=(z,h,w,t)=>{for(const s of [-1,1])clock.quad([p(13)+s*.14,h,z-w/2],[p(13)+s*.14,h,z+w/2],[p(13)+s*.14,h+t,z+w/2],[p(13)+s*.14,h+t,z-w/2],'#ff2a1c')}
   for(const z of [-.16,.16]){for(const h of [4.22,4.40,4.58])seg(z,h,.17,.035);seg(z+(z<0?.085:-.085),4.41,.035,.2);seg(z+(z<0?-.085:.085),4.23,.035,.2)}
   // Banquillos, en la banda de Lateral, tras la valla de ledes.
   for(let i=0;i<12;i++){
@@ -89,7 +91,7 @@ export function pitch(parent,crest){
  }
  // Mesa de anotadores, en la banda de Lateral.
  b.box(0,.40,-9.45,9.4,.78,.5,'#10183a');b.box(0,.80,-9.43,9.5,.045,.62,'#eceef2')
- led.quad([-4.8,.05,-9.19],[4.8,.05,-9.19],[4.8,.76,-9.19],[-4.8,.76,-9.19],'#ffffff',.14,0,.36,1)
+ led.quad([-4.8,.05,-9.17],[4.8,.05,-9.17],[4.8,.76,-9.17],[-4.8,.76,-9.17],'#ffffff',.14,0,.36,1)
  for(let i=-4;i<=4;i++){b.box(i*1.05,.95,-9.49,.36,.24,.02,'#20242e');b.box(i*1.05,.835,-9.39,.36,.02,.24,'#2a2e38')}
  const ads=led.finish();ads.userData.shared='boards'
  b.finish();steel.finish();clock.finish()

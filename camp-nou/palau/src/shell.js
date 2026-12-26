@@ -28,6 +28,15 @@ export function structure(scene,crest){
   }
  }
  const strip=(a,b,d,y,e,z,col,size)=>mesh(wall,a,b,d,y,e,z,col,size)
+ // Como `strip`, con los extremos distintos en cada borde.
+ const flat=([a,b],[a2,b2],d,y,e,z,col)=>{
+  const k=[[a,a2],...cuts(a,b,d).slice(1,-1).filter(u=>u>a2&&u<b2).map(u=>[u,u]),[b,b2]]
+  for(let i=0;i<k.length-1;i++){
+   const [[u,w],[v,x]]=[k[i],k[i+1]],n=Math.max(1,Math.round(reach(u+1e-7,v-1e-7,d)/2.2)),m=(p,q,t)=>p+(q-p)*t
+   for(let j=0;j<n;j++)wall.quad(P(m(u,v,j/n)+1e-7,d,y),P(m(u,v,(j+1)/n)-1e-7,d,y),P(m(w,x,(j+1)/n)-1e-7,e,z),P(m(w,x,j/n)+1e-7,e,z),col)
+  }
+ }
+ const stairs=w=>w>=1||Math.abs(w-.7)<.01
  // Muro en el plano radial de una línea, de abajo a arriba.
  const side=(u,d,e,y0,y1,y2,col)=>wall.quad(P(u,d,y0),P(u,e,y0),P(u,e,y2),P(u,d,y1),col)
  // Suelo bajo cada grada, para cerrar costados y frentes.
@@ -39,15 +48,11 @@ export function structure(scene,crest){
    const d=base+i*depth,e=d+depth,y=h+i*rise,hole=l===2&&i>=gate.from&&i<gate.to,below=at(i-1)
    for(const {p,q} of at(i)){
     const ga=hole&&q.ha===around,gb=hole&&q.hb===around
-    const cut=v=>[ga?inset(q.a,q.b,v,pit):q.a,gb?inset(q.a,q.b,v,-pit):q.b],[a,b]=cut(d+1e-6),[a2,b2]=cut(e)
-    // Huella y contrahuella.
-    if(ga||gb){
-     const n=5,A=t=>a+(b-a)*t,B=t=>a2+(b2-a2)*t,ks=cuts(a,b,d).slice(1,-1).map(u=>(u-a)/(b-a)),ts=[...Array.from({length:n+1},(_,j)=>j/n),...ks].sort((x,y)=>x-y)
-     for(let j=0;j<ts.length-1;j++)if(ts[j+1]-ts[j]>1e-4){
-      const [u,v]=[A(ts[j])+1e-7,A(ts[j+1])-1e-7],[w,x]=[B(ts[j])+1e-7,B(ts[j+1])-1e-7]
-      wall.quad(P(u,d,y),P(v,d,y),P(x,e,y),P(w,e,y),LIGHT);wall.quad(P(u,d,y-rise),P(v,d,y-rise),P(v,d,y),P(u,d,y),RISER)
-     }
-    }else strip(q.a,q.b,d,y,e,y,LIGHT)
+    // La huella acaba donde empieza la escalera: dos caras juntas parpadean de lejos.
+    const wa=stairs(q.ha)?q.ha-.05:ga?pit:0,wb=stairs(q.hb)?q.hb-.05:gb?pit:0
+    const cut=(v,x,z)=>[x?inset(q.a,q.b,v,x):q.a+1e-7,z?inset(q.a,q.b,v,-z):q.b-1e-7]
+    flat(cut(d+1e-6,wa,wb),cut(e-1e-6,wa,wb),d,y,e,y,LIGHT)
+    if(ga||gb){const r=cut(d+1e-6,ga?pit:0,gb?pit:0);flat(r,r,d,y-rise,d,y,RISER)}
     // Contrahuella, o muro entero donde no hay fila delante.
     if(!(ga||gb)){
      const marks=[q.a,q.b]
@@ -59,7 +64,7 @@ export function structure(scene,crest){
       else if(!(l===1&&tunnels.some(t=>t.row===i&&[-N,0,N].some(o=>m>t.a+o&&m<t.b+o)))&&!(l===4&&i===4)){
        const front=l===1&&i===0||l===5
        if(l===1||l===5)strip(marks[k],marks[k+1],d,under(l,d),d,y,front?'#1b1c21':WALL)
-       if(l!==2)strip(marks[k],marks[k+1],d-.06,y+.012,d+.06,y+.012,COPING)
+       if(l!==2)strip(marks[k],marks[k+1],d-.06,y+.03,d+.06,y+.03,COPING)
       }
      }
     }
@@ -70,10 +75,11 @@ export function structure(scene,crest){
      wall.quad(P(u,d,floor),P(v,e,floor),P(v,e,t+rise),P(u,d,t),WALL);wall.quad(P(x,d,y-rise),P(z,e,y),P(z,e,t+rise),P(x,d,t),WALL)
      wall.quad(P(u,d,t),P(v,e,t+rise),P(z,e,t+rise),P(x,d,t),COPING)
      if(i===gate.from)wall.quad(P(u,d,floor),P(x,d,floor),P(x,d,t),P(u,d,t),WALL)
-     wall.quad(P(line,d,floor+.004),P(u,d,floor+.004),P(v,e,floor+.004),P(line,e,floor+.004),STEP)
+     wall.quad(P(line,d,floor),P(u,d,floor),P(v,e,floor),P(line,e,floor),STEP)
      if(i===gate.to-1){
       const top=h+gate.to*rise,w=inset(q.a,q.b,e,Math.sign(m)*.5)
-      wall.quad(P(w,e,floor),P(v,e,floor),P(v,e,top+.62),P(w,e,top+.62),WALL);wall.quad(P(line,e,floor+2.1),P(w,e,floor+2.1),P(w,e,top+.62),P(line,e,top+.62),WALL)
+      wall.quad(P(w,e,floor),P(v,e,floor),P(v,e,top-rise),P(w,e,top-rise),WALL);wall.quad(P(line,e,floor+2.1),P(w,e,floor+2.1),P(w,e,top-rise),P(line,e,top-rise),WALL)
+      wall.quad(P(line,e,top),P(z,e,top),P(z,e,top+.62),P(line,e,top+.62),WALL)
       const r=inset(q.a,q.b,e+.12,m+m*.16),l2=line;wall.quad(P(l2,e,top+.62),P(z,e,top+.62),P(r,e+.12,top+.62),P(l2,e+.12,top+.62),COPING);wall.quad(P(l2,e+.12,top),P(r,e+.12,top),P(r,e+.12,top+.62),P(l2,e+.12,top+.62),WALL)
       glow.quad(P(line,e+.4,floor),P(w,e+.4,floor),P(w,e+.4,floor+2.1),P(line,e+.4,floor+2.1),[hue(warm,.03),hue(warm,.03),hue(white,.12),hue(white,.12)])
       side(w,e,e+.4,floor,floor+2.1,floor+2.1,WALL)
@@ -81,22 +87,23 @@ export function structure(scene,crest){
     }
     // Escaleras: media a cada lado, con un peldaño intermedio.
     for(const [w0,sg,u0] of [[q.ha,1,q.a],[q.hb,-1,q.b]]){
-     if(w0<.5||Math.abs(w0-.7)>.01&&w0<1)continue
-     const from=(sg>0?ga:gb)?pit:0,k=d+depth*.5,Y=y+.012,E=v=>from?inset(q.a,q.b,v,sg*from):u0+sg*1e-7,Q=v=>inset(q.a,q.b,v,sg*(w0-.05))
+     if(!stairs(w0))continue
+     const from=(sg>0?ga:gb)?pit:0,k=d+depth*.5,Y=y,E=v=>from?inset(q.a,q.b,v,sg*from):u0+sg*1e-7,Q=v=>inset(q.a,q.b,v,sg*(w0-.05))
      const tread=(d1,d2,y,c)=>wall.quad(P(E(d1),d1,y),P(Q(d1),d1,y),P(Q(d2),d2,y),P(E(d2),d2,y),c)
-     tread(d+1e-6,e,Y,STEP)
+     tread(d+.05,i<rows-1?k:e,Y,STEP)
      if(i<rows-1){
-      wall.quad(P(E(k),k,Y),P(Q(k),k,Y),P(Q(k),k,Y+rise/2),P(E(k),k,Y+rise/2),RISER);tread(k,e,Y+rise/2,STEP)
+      wall.quad(P(E(k),k,Y),P(Q(k),k,Y),P(Q(k),k,Y+rise/2),P(E(k),k,Y+rise/2),RISER);tread(k+.05,e,Y+rise/2,STEP)
       wall.quad(P(Q(k),k,Y),P(Q(e),e,Y),P(Q(e),e,Y+rise/2),P(Q(k),k,Y+rise/2),RISER)
      }
      // Canto claro de cada peldaño.
-     for(const [v,t] of [[d+1e-6,Y],[k,Y+rise/2]])if(v!==k||i<rows-1)tread(v,v+.05,t+.003,'#e2ddd4')
+     for(const [v,t] of [[d+1e-6,Y],[k,Y+rise/2]])if(v!==k||i<rows-1)tread(v,v===k?k+.05:d+.05,t,'#e2ddd4')
     }
    }
   }
   // Costados abiertos: muro hasta abajo y remate claro.
   for(const {u,sign,from,to} of open(l)){
-   const v=u+sign*1e-6
+   // El costado del abanico queda dentro del muro del anfiteatro.
+   const v=u+sign*(l===4?.04/reach(u-.2,u+.2,28)*.4:1e-6)
    if(l===4&&Math.abs(point(u,base+(from+.5)*depth)[1])>plan.wall-.2)continue
    for(let i=from;i<=to;i++){
     const d=base+i*depth,e=d+depth,y=h+i*rise,extra=l===2?.95:.03
@@ -112,10 +119,10 @@ export function structure(scene,crest){
  // Túneles de la pista.
  for(const {a,b,d,y} of tunnels){
   const top=2.95,g=.3,deep=6,A=inset(a,b,d,g),B=inset(a,b,d,-g),C=inset(a,b,d+deep,g+.4),D=inset(a,b,d+deep,-g-.4)
-  strip(a,A,d,0,d,y,WALL);strip(B,b,d,0,d,y,WALL);strip(A,B,d,top,d,y,WALL);strip(a,b,d-.06,y+.012,d+.08,y+.012,COPING)
+  strip(a,A,d,0,d,y,WALL);strip(B,b,d,0,d,y,WALL);strip(A,B,d,top,d,y,WALL);strip(a,b,d-.06,y+.03,d+.08,y+.03,COPING)
   wall.quad(P(A,d,0),P(C,d+deep,0),P(C,d+deep,top),P(A,d,top),'#55534f');wall.quad(P(B,d,0),P(D,d+deep,0),P(D,d+deep,top),P(B,d,top),'#55534f')
   wall.quad(P(A,d,top),P(B,d,top),P(D,d+deep,top),P(C,d+deep,top),DARK);wall.quad(P(C,d+deep,0),P(D,d+deep,0),P(D,d+deep,top),P(C,d+deep,top),'#17181c')
-  glow.quad(P(inset(a,b,d+2,.9),d+2,top-.02),P(inset(a,b,d+2,-.9),d+2,top-.02),P(inset(a,b,d+2.2,-.9),d+2.2,top-.02),P(inset(a,b,d+2.2,.9),d+2.2,top-.02),hue(white,.7))
+  glow.quad(P(inset(a,b,d+2,.9),d+2,top-.05),P(inset(a,b,d+2,-.9),d+2,top-.05),P(inset(a,b,d+2.2,-.9),d+2.2,top-.05),P(inset(a,b,d+2.2,.9),d+2.2,top-.05),hue(white,.7))
  }
  const back=L1.base+L1.rows*L1.depth
  // --- Gol Sud: corredor, antepecho quebrado y accesos al abanico ------------
@@ -152,14 +159,16 @@ export function structure(scene,crest){
     wall.quad(P(O,v,y+g+.012-L4.rise/2),P(R(v),v,y+g+.012-L4.rise/2),P(R(v),v,y+g+.012),P(O,v,y+g+.012),RISER)
    }
    if(i>1)wall.quad(P(R(d),d,deck),P(R(e),e,deck),P(R(e),e,y+L4.rise/2),P(R(d),d,y),WALL)
-   strip(...(s>0?[R(d),inset(a,b,d,reach(a,b,d)/2)]:[inset(a,b,d,reach(a,b,d)/2),R(d)]),d,deck+.004,e,deck+.004,STEP)
+   strip(...(s>0?[R(d),inset(a,b,d,reach(a,b,d)/2)]:[inset(a,b,d,reach(a,b,d)/2),R(d)]),d,deck,e,deck,STEP)
    if(i===0){
     // Peldaños de lado, del acceso al pie del pasillo.
     const n=6,f=(L4.h-deck)/n
     for(let j=0;j<n;j++){
      const T=v=>inset(a,b,v,s*(half+j*.27)),U=v=>inset(a,b,v,s*(half+(j+1)*.27)),z=L4.h-j*f-f,g=L4.base+1.6
-     wall.quad(P(T(d),d,z),P(U(d),d,z),P(U(g),g,z),P(T(g),g,z),STEP);wall.quad(P(T(d),d,z),P(T(g),g,z),P(T(g),g,z+f),P(T(d),d,z+f),RISER)
-     wall.quad(P(T(g),g,deck),P(U(g),g,deck),P(U(g),g,z),P(T(g),g,z),WALL);wall.quad(P(T(d),d,deck),P(U(d),d,deck),P(U(d),d,z),P(T(d),d,z),WALL)
+     if(j<n-1)wall.quad(P(T(d),d,z),P(U(d),d,z),P(U(g),g,z),P(T(g),g,z),STEP)
+     wall.quad(P(T(d),d,z),P(T(g),g,z),P(T(g),g,z+f),P(T(d),d,z+f),RISER)
+     if(j<n-1)wall.quad(P(T(g),g,deck),P(U(g),g,deck),P(U(g),g,z),P(T(g),g,z),WALL)
+     if(j<n-1)wall.quad(P(T(d),d,deck),P(U(d),d,deck),P(U(d),d,z),P(T(d),d,z),WALL)
     }
    }
   }
@@ -203,12 +212,12 @@ export function structure(scene,crest){
   // Tabiques entre palcos y luces del techo.
   const box=layout[3].filter(p=>p.a>=a-1e-6&&p.b<=b+1e-6||p.a+N>=a-1e-6&&p.b+N<=b+1e-6||p.a-N>=a-1e-6&&p.b-N<=b+1e-6)
   for(const p of box){
-   for(const u of [p.a+1e-6,p.b-1e-6])side(u,levels[3].base+.9,end,floor,ceil-.6,ceil,['#c8a77c','#c8a77c','#d8d3ca','#d8d3ca'])
+   for(const u of box.length&&Math.abs((p.a-a+N*1.5)%N-N/2)>1e-5?[p.a]:[])side(u,levels[3].base+.9,end,floor,ceil-.6,ceil,['#c8a77c','#c8a77c','#d8d3ca','#d8d3ca'])
    const mid=(p.a+p.b)/2,q=.16/reach(p.a,p.b,22)*(p.b-p.a)
    for(const g of [-.25,.25]){const u=mid+g*(p.b-p.a);glow.quad(P(u-q,22.6,ceil-.03),P(u+q,22.6,ceil-.03),P(u+q,22.9,ceil-.03),P(u-q,22.9,ceil-.03),hue(warm,2))}
   }
   for(const [u,s] of [[a,1],[b,-1]]){
-   const v=u-s*2e-6
+   const v=u+s*.04/reach(u-.2,u+.2,21)*.4
    side(v,f-.06,end,deck,11.5,11.5,WALL);side(v,f-.06,over,11.5,13,15.5,LIGHT);side(v,over,end,11.5,ceil+1.1,ceil+1.1,WALL)
   }
  }

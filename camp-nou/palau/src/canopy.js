@@ -35,8 +35,9 @@ function cube(group,crest){
    for(const s of [-1,1])box.beam(at(e,d+.02,s*t,y0),at(e,d+.02,s*t,y1),.1,'#0b0c10')
    face(box,e,d-.02,t,y1,y1+.55,'#101116');box.quad(at(e,d,-t,y1+.55),at(e,d,t,y1+.55),[0,y1+.7,0],[0,y1+.7,0],'#17181d')
    // Aro inferior, más ancho que el cubo, con los ledes en el borde y por debajo.
-   const g=1.13,D=d*g,W=t*g,u=i*.25+(e===a?0:.18)
-   face(hoop,e,D,W,10.6,11.55,'#ffffff',[u,0,u+W*2/24,1])
+   // El rótulo entero cae en cada cara; en los chaflanes, solo las franjas.
+   const g=1.13,D=d*g,W=t*g,u=e===a?.25:.07,q=W/30.4
+   face(hoop,e,D,W,10.6,11.55,'#ffffff',[u-q,0,u+q,1])
    box.quad(at(e,d,-t,y0),at(e,d,t,y0),at(e,D,W,11.55),at(e,D,-W,11.55),'#14151a')
    hoop.quad(at(e,D,-W,10.6),at(e,D,W,10.6),[0,10.6,0],[0,10.6,0],'#8a90b8',0,0,.13,1)
   }
