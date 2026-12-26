@@ -1,0 +1,33 @@
+public/a380/a380.json
+  s_fda1e70b0d1170::t_2f2c0cf630b533 1
+src/atlasMaterials.js
+  s_fda1e70b0d1170::t_9ee62a1b7d1237 122,127-131,134,138
+src/atlasScene.js
+  s_fda1e70b0d1170::t_b4f6455945c193 5,239-245,248,301,541,554
+tools/a380/2b_cojines.py
+  s_fda1e70b0d1170::t_87f6ee6e39aa20 1-37
+tools/a380/5_texturas.mjs
+  s_fda1e70b0d1170::t_8d370e53cfbfda 15-25,27-29,32,34-36,43-44,48-53
+tools/a380/6_empaquetar.mjs
+  s_fda1e70b0d1170::t_6ce6c74e222cdf 8-10,23,35-37,52,54-55,59,99-117,121-122,128,130-131,139,145-160
+tools/a380/README.md
+  s_fda1e70b0d1170::t_9d666f762c6f27 29,40,44
+tools/a380/servicios.mjs
+  s_fda1e70b0d1170::t_687a0dd5483dd3 1-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6e33bb11d8e88b3ebdfaa50b98525f7a355307d9",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
