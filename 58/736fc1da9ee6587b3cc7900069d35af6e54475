@@ -1,0 +1,37 @@
+camp-nou/rollup.config.js
+  s_fda1e70b0d1170::t_02b2c01c5ef6f2 1-2,5-9
+camp-nou/src/app.js
+  s_fda1e70b0d1170::t_0111099abb8107 1,32,159,311
+camp-nou/src/assets.js
+  s_fda1e70b0d1170::t_d36728e61b5294 1-7
+camp-nou/src/daylight.js
+  s_fda1e70b0d1170::t_991bac9a153994 1,151,209,244
+camp-nou/src/materials.js
+  s_fda1e70b0d1170::t_e93275e01faa86 95-110
+camp-nou/src/pitch.js
+  s_fda1e70b0d1170::t_91bed02990eefe 1,56,63,101
+camp-nou/src/seating.js
+  s_fda1e70b0d1170::t_08dde904eaf5bd 280-283,316,318-322,335,339-343,387,400,410,462-465
+camp-nou/src/shell.js
+  s_fda1e70b0d1170::t_30ff8a314ce237 45
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_3fa6ff007409e2 11,33-35,47
+public/camp-nou/selector.js
+  s_fda1e70b0d1170::t_b6d43ae00e896d 1,6,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "58736fc1da9ee6587b3cc7900069d35af6e54475",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
