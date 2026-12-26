@@ -1,0 +1,51 @@
+camp-nou/README.md
+  s_fda1e70b0d1170::t_b737ad1cc3c1ae 22,37-48
+camp-nou/blender/3_exportar.mjs
+  s_fda1e70b0d1170::t_f5bb90b68e0419 10,26,31,40
+camp-nou/src/app.js
+  s_fda1e70b0d1170::t_a2e003e97fcd44 10,18-19,51,59-63,66,105-107,177-179,181,184,191,200,204-205,210-211,413,418-420,425-426,430,438,446,455,519,536-541,559-560,562,589,592,696,716-718
+camp-nou/src/barriers.js
+  s_fda1e70b0d1170::t_92189d5455ac96 1,3-9,12,17-25,27-36,39-49,51-53
+camp-nou/src/layout.js
+  s_fda1e70b0d1170::t_ba1fed348f06a6 6-7,9-11,42-190,195-197,200,218
+camp-nou/src/seating.js
+  s_fda1e70b0d1170::t_007883da5a845f 5,10,27-29,31,35,38-39,42,47,50,165,172,179,182,184,186,192,198,201,203,218,229-234,239,242-243,246,250,272-273,284-285,294,338,358,373,426-427
+camp-nou/src/section-camera.js
+  s_fda1e70b0d1170::t_1652b49d67b3e3 2,7-9,19,28-31,37-39,42,49-50
+camp-nou/src/sector.js
+  s_fda1e70b0d1170::t_d72f47825790d4 2,14,65
+camp-nou/src/shell.js
+  s_fda1e70b0d1170::t_3a1210b7374113 1,54,60-62,74-75,86-87
+camp-nou/src/sun.js
+  s_fda1e70b0d1170::t_fcb81794134f3e 1,113-114,116,121,123,136-145
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_5cd4c294da2380 3,321-322,362
+camp-nou/test/flight.test.js
+  s_fda1e70b0d1170::t_b2c695f3109d86 5,39,41,82,102,104,125,131,150,152
+camp-nou/test/layout.test.js
+  s_fda1e70b0d1170::t_d4eaf0bf3ac869 3,6-8,11-48,52-53,57,61,75,77,88-89
+camp-nou/test/rails.test.js
+  s_fda1e70b0d1170::t_d5dc569bf406e3 8,45
+camp-nou/test/sun.test.js
+  s_fda1e70b0d1170::t_68e619a69313eb 4,9-10,39,42,44-48,52,57,60,63,73-75,79-80
+public/camp-nou/selector.js
+  s_fda1e70b0d1170::t_37e9087a53cae1 1,6,12
+src/Landing.jsx
+  s_fda1e70b0d1170::t_3bff7f3f772610 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2e5710108dd81227e80f2ee9913199d204bc396a",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
