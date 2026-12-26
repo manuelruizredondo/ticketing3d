@@ -22,6 +22,12 @@
   [headers.values]
     Cache-Control = "public, max-age=604800"
 
+# Modelo del A380 por dentro
+[[headers]]
+  for = "/a380/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
 [[headers]]
   for = "/video/*"
   [headers.values]

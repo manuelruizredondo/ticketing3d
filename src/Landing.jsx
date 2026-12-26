@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import './landing.css';
 
-// Portada: título fijo a la izquierda y los tres espacios a la derecha.
+// Portada: título fijo a la izquierda y los espacios a la derecha.
 // Los enlaces cambian el hash y App.jsx carga el configurador.
 
 const SPACES = [
@@ -24,6 +24,16 @@ const SPACES = [
     alt: 'Avión A320 visto desde arriba, con la cabina abierta y sus asientos',
     text: 'A380 con suites First y Business, y flota A319, A320 y A321. Mira por tu ventanilla antes de elegir: igual te toca el ala.',
     cta: 'Entrar en la cabina',
+  },
+  {
+    route: 'a380',
+    nav: 'A380',
+    title: 'A380 por dentro',
+    img: '/portada/a380.webp',
+    size: [1200, 768],
+    alt: 'Airbus A380 con el costado abierto: se ven las dos cubiertas, la bodega y la estructura',
+    text: 'El avión más grande de pasajeros, pieza a pieza. Abre el costado, sepáralo en conjuntos y descubre qué hace cada parte, del radar a la cola.',
+    cta: 'Desmontar el avión',
   },
   {
     route: 'estadio',
@@ -80,7 +90,7 @@ export default function Landing() {
       <main className="lp-main">
         <div className="lp-intro">
           <p className="lp-tag">Elige espacio</p>
-          <h1>Tres espacios. Mira desde tu asiento antes de elegirlo.</h1>
+          <h1>Cuatro espacios. Mira desde tu asiento antes de elegirlo.</h1>
         </div>
 
         <ul className="lp-list">
