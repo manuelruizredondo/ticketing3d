@@ -3,6 +3,7 @@ import * as T from 'three'
 import {N,TAU,place,point,locate,eyeHeight,levels,layout,clamp,wrap} from './layout.js'
 import {flight,smooth,ease,arrive,sitDown} from './flight.js'
 import {canopy} from './canopy.js'
+import {air} from './aire.js'
 import {daylight,sky,lightRig} from './daylight.js'
 import {glowMap} from './materials.js'
 import {exterior,plaza,cutaway} from './exterior.js'
@@ -42,6 +43,10 @@ export class Viewer{
   this.roof.traverse(o=>{o.userData.roof=true})
   this.chairs=new Seating(bowl,crest,night)
   this.amount=daylight([bowl,this.roof],()=>this.draw())
+  // Humo muy leve sobre el césped y polvo en el aire: violeta de noche, dorado de día.
+  this.air=air(this.scene,{time:this.amount.time,solar:this.amount.params},{zone:[62,44,46],puffs:48,size:24,
+   smoke:[[.105,.075,.165],[.075,.070,.060]],dust:[[2.6,2.1,2.9],[2.2,1.8,1.1]]})
+  this.airy=0
   this.boards.draw=()=>this.draw()
   this.screens=on=>this.boards.enable(on)
   if(!reduced.matches&&!navigator.connection?.saveData)this.boards.club=asset('intro.mp4')
@@ -292,6 +297,7 @@ export class Viewer{
   this.sky.position.copy(this.camera.position)
   this.boards.setVisible(this.roof.visible&&(this.preview||this.state.mode==='eye'||this.state.exterior)&&!document.hidden)
   this.animate(t)
+  this.breathe(t)
   if(this.chairs.step(t))this.draw()
   if(this.glowing())this.glow()
   else this.r.render(this.scene,this.camera)
@@ -310,6 +316,13 @@ export class Viewer{
   // Con el vídeo en marcha ya se dibuja a cada fotograma.
   if(b.video&&b.enabled&&b.visible&&!b.paused)return
   this.alive??=setTimeout(()=>{this.alive=undefined;this.draw()},33)
+ }
+ // El humo aparece al sentarse y se va al volver a la maqueta.
+ breathe(t){
+  const goal=this.state.mode==='eye'&&!this.preview?1:0,dt=Math.min(50,t-(this.breath??t))
+  this.breath=t
+  this.airy=!goal&&!this.anim||reduced.matches?goal:goal+(this.airy-goal)*Math.exp(-dt/450)
+  this.air(this.airy,this.h*this.r.getPixelRatio()*.5/Math.tan(this.camera.fov*Math.PI/360))
  }
  // Resplandor de los focos y las líneas de color. Solo de noche y dentro.
  glowing(){return !this.mobile&&this.sky.visible&&this.state.sun.day<.55}

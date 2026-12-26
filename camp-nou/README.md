@@ -98,6 +98,8 @@ El último paso crea el archivo autónomo `Camp-Nou.html`. Los cambios de estilo
 | `src/sector.js` | Controles de la vista 3D, marcadores de fila, disponibilidad, grupos, teclado y alternativa para navegadores sin WebGL 2. |
 | `src/sun.js`, `src/sundial.js` | Reloj en hora local de Barcelona, trayectoria solar, sombras, intervalos y sugerencia de sector. |
 | `src/daylight.js` | Cielo, proyección de la luz solar e integración de la dispersión en el volumen iluminado. |
+| `src/aire.js` | Humo leve sobre el césped y motas de polvo, solo desde la butaca. Cantidad y color se ajustan en `src/view.js`. |
+| `src/grupos.js` | Ocupación simulada y grupos contiguos. |
 | `src/noche.js`, `src/butaca.js` | Luz nocturna horneada y malla de la butaca. Se generan con Blender. |
 | `src/seating.js` | Butacas instanciadas, mosaicos, selección y nivel de detalle. |
 | `src/app.js` | Interacción, filtros, galería, recorrido y resumen. |
