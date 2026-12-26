@@ -1,0 +1,25 @@
+camp-nou/README.md
+  s_fda1e70b0d1170::t_2235637dda89fa 39,42,45-49
+camp-nou/src/daylight.js
+  s_fda1e70b0d1170::t_3928b56e134c65 160,219-241,249,251,258-260
+camp-nou/src/view.js
+  s_fda1e70b0d1170::t_0de1b27cdd313c 30-32,44,291,298-310
+public/camp-nou/selector.js
+  s_fda1e70b0d1170::t_9dd72e8d39bd35 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "aa5bfe133500e3a20b7796bc5be6683071a07cf5",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-fable-5"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
