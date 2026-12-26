@@ -98,9 +98,9 @@ function render(){
  }).join('')
  const switcher=(a,icon,text,sel)=>btn(a,I(icon,17)+text,sel?'on':'','aria-pressed="'+sel+'"')
  $('#lower').innerHTML=atMap()&&gl?'<div class="switch">'+switcher('3d','cube','3D',!st.flat&&!st.exterior)+switcher('2d','map','2D',st.flat)+(venue.outside?switcher('outside','stadium','Exterior',st.exterior):'')+'</div>':isEye()?'<div class="switch">'+switcher('roof','stadium',st.roof?venue.look:'Cubierta',!!st.roof&&!st.display)+switcher('screens','screen','Ver pantalla',!!st.display&&!!st.screens)+'</div>':''
- $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+(venue.sun?ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):''):'')+(isEye()?ico('crowd','people',st.crowd?'Vaciar las gradas':'Llenar las gradas',st.crowd?'circle on':'circle','aria-pressed="'+st.crowd+'"'):'')+(sound&&!sound.failed?ico('sound',sound.on?'sound':'mute',soundLabel()):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
- pins.innerHTML='';numbers.innerHTML='';strip.innerHTML=atMap()&&events.length?eventBar():''
- if(atMap()&&events.length)$('.events .on').scrollIntoView({block:'nearest',inline:'center'})
+ $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+(venue.sun?ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):st.exterior&&atMap()&&view.outside?ico('dusk',view.outside.night?'sun':'moon',view.outside.night?'Ver de día':'Ver de noche'):''):'')+(isEye()?ico('crowd','people',st.crowd?'Vaciar las gradas':'Llenar las gradas',st.crowd?'circle on':'circle','aria-pressed="'+st.crowd+'"'):'')+(sound&&!sound.failed?ico('sound',sound.on?'sound':'mute',soundLabel()):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
+ pins.innerHTML='';numbers.innerHTML='';strip.innerHTML=atMap()&&events.length&&!st.exterior?eventBar():''
+ if(strip.innerHTML)$('.events .on').scrollIntoView({block:'nearest',inline:'center'})
  floor.hidden=gl&&!st.grid
  if(atMap())renderMap()
  else if(st.grid){dock.innerHTML='';renderPlan()}
@@ -383,9 +383,12 @@ function changeView(eye){
  else{view.slide=0;view.resetSection()}
  clearHover();render();fly(tour?1190:eye?1860:1550,tour?'turn':eye?'sit':'plan')
 }
+// Encuadres de la vista exterior: [giro, inclinación, zoom].
+const outer={start:[.094,-.023,1],front:[.012,-.068,1.22],top:[-.36,1.04,.94],...venue.view.outer}
+const frame=([yaw,pitch,zoom])=>Object.assign(view,{yaw,pitch,zoom})
 function reset(){
  if(!view)return
- if(atMap()){view.yaw=st.exterior?.094:venue.view.yaw;view.pitch=st.exterior?-.023:view.defaultPitch();view.zoom=1}
+ if(atMap())frame(st.exterior?outer.start:[venue.view.yaw,view.defaultPitch(),1])
  else if(isEye()){view.pan=0;view.tilt=0;view.eyeZoom=1;st.roof=st.display=false;render()}
  else{view.slide=0;view.closeZoom=1}
  clearHover();fly(520)
@@ -564,14 +567,19 @@ document.addEventListener('click',async e=>{
   case 'fitPlan':plan.scale(0);break
   case '3d':case '2d':case 'outside':{
    if(st.exterior===(a==='outside')&&st.flat===(a==='2d'))return
-   const outer=st.exterior||a==='outside'
-   st.flat=a==='2d';st.exterior=a==='outside'
-   if(outer){view.yaw=st.exterior?.094:venue.view.yaw;view.pitch=st.exterior?-.023:view.defaultPitch()}
-   view.zoom=1;clearHover();render();fly(outer?0:780);break
+   if(a==='outside'&&view.outside&&!view.outside.group){
+    note('Preparando el exterior…')
+    try{await view.outside.ready()}catch(e){console.error(e);note('No se ha podido cargar el exterior. Inténtalo de nuevo.');break}
+    $('#toast').hidden=true
+    if(!atMap()||tour)break
+   }
+   const cut=st.exterior||a==='outside'
+   st.flat=a==='2d';st.exterior=a==='outside';view.zoom=1
+   if(cut)frame(st.exterior?outer.start:[venue.view.yaw,view.defaultPitch(),1])
+   clearHover();render();fly(cut?0:780);break
   }
   case 'front':case 'overhead':
-   view.yaw=a==='front'?.012:-.36;view.pitch=a==='front'?-.068:1.04;view.zoom=a==='front'?1.22:.94
-   fly(1130);break
+   frame(a==='front'?outer.front:outer.top);fly(1130);break
   case 'roof':
    st.display=false;st.roof=!st.roof;view.aimRoof(st.roof)
    render();fly(830);break
@@ -580,6 +588,7 @@ document.addEventListener('click',async e=>{
    view.aimRoof(true,true);fly(810);render();break
   case 'event':changeEvent(b.dataset.event);$('.events .on')?.focus({preventScroll:true});break
   case 'light':dial.go(dark()?dayTime:nightTime);say(dark()?'De noche, con las luces encendidas':'De día');break
+  case 'dusk':view.outside.toggle();render();say(view.outside.night?'Exterior al anochecer':'Exterior de día');$('#controls [data-action=dusk]')?.focus({preventScroll:true});break
   case 'crowd':st.crowd=!st.crowd;paint();render();say(st.crowd?'Gradas con público':'Gradas vacías');$('#controls [data-action=crowd]')?.focus({preventScroll:true});break
   case 'sound':sound.toggle();say(sound.on?'Sonido ambiente activado':'Sonido ambiente silenciado');break
   case 'media':openMedia();break

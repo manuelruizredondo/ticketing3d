@@ -282,6 +282,7 @@ export function plaza(group){
  night(blocks.finish().material,true);night(b.finish().material);night(tree.material)
 }
 
+export const outdoors=()=>null
 export function cutaway(scene,lights){
  const group=new T.Group();scene.add(group)
  const edge=batch(group)

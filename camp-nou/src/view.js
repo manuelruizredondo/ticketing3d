@@ -7,7 +7,7 @@ import {canopy} from './canopy.js'
 import {air} from './aire.js'
 import {daylight,sky,lightRig} from './daylight.js'
 import {glowMap} from './materials.js'
-import {exterior,plaza,cutaway} from './exterior.js'
+import {exterior,plaza,cutaway,outdoors} from './exterior.js'
 import {structure} from './shell.js'
 import {occlusion} from './picking.js'
 import {asset} from './assets.js'
@@ -60,6 +60,8 @@ export class Viewer{
   this.screens(state.screens)
   this.facade=exterior(this.scene,lights,crest)
   this.cap=cutaway(this.scene,lights)
+  // Edificio aparte para la vista exterior, si el recinto lo tiene.
+  this.bowl=bowl;this.outside=outdoors(this,crest)
   this.sky=sky(this.scene,this.amount,()=>{this.r.initTexture(this.sky.material.map);this.draw()})
   this.haze=new T.FogExp2('#cfdeef',.00164)
   this.haze.density=0
@@ -111,12 +113,15 @@ export class Viewer{
  overview(){
   if(this.state.exterior){
    const b=this.pitch,a=this.yaw
-   const k=smooth(b,-.052,.48),radius=mix(211,342,k)
-   const aim=V(0,mix(26,30,k),0)
+   // Medidas del Camp Nou, o las del recinto. En vertical, `back` aleja la cámara
+   // y cierra el campo para que el edificio quepa sin deformarse.
+   const o=seen.outer??{near:211,far:342,low:26,high:30,back:1},back=this.w<this.h?o.back:1
+   const k=smooth(b,-.052,.48),radius=mix(o.near,o.far,k)*back
+   const aim=V(o.x??0,mix(o.low,o.high,k),0)
    const p=V(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)).multiplyScalar(radius).add(aim)
    const landscape=this.w/this.h>=1
    const factor=mix(landscape?.887:.84,.495,k)
-   const fov=2*Math.atan(Math.max(mix(.566,.36,k),factor*this.h/this.w,.46*Math.sin(b)+.092)/this.zoom)*180/Math.PI
+   const fov=2*Math.atan(Math.max(mix(.566,.36,k),factor*this.h/this.w,.46*Math.sin(b)+.092)/back/this.zoom)*180/Math.PI
    return {p,q:look(p,aim),fov,dx:0,dy:this.mobile?-11:-8}
   }
   const flat=this.state.flat
@@ -240,6 +245,9 @@ export class Viewer{
   this.cap.visible=!this.roof.visible
   this.facade.material.color.copy(this.facadeTint).multiplyScalar(this.cap.visible?.62:1)
   this.ground.visible=outer
+  if(!this.outside)return
+  this.outside.show(outer);this.bowl.visible=!outer
+  if(outer)this.roof.visible=this.cap.visible=false
  }
  settle(){
   if(this.preview){this.lighting(1);return}

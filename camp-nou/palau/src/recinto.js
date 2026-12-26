@@ -2,7 +2,7 @@
 export default {
  name:'Palau Blaugrana',route:'palau',file:'Palau-Blaugrana',inside:'Interior del Palau',
  noun:'Palau',model:'Palau 3D interactivo',ground:'parqué',turf:'PISTA',look:'Pista',
- sun:false,outside:false,video:'',videoName:'',
+ sun:false,outside:true,video:'',videoName:'',
  photos:[['pista','La pista desde la grada inferior'],['lateral','Los palcos y el anfiteatro'],['alto','Desde lo alto del abanico de Gol Sud'],['parque','A pie de pista']],
  cover:['lateral','Interior del Palau Blaugrana'],main:'pista',
  zones:['Junto a la mesa de anotadores','Detrás de la canasta sur','Frente a los banquillos','Detrás de la canasta norte','Vista diagonal de la pista'],
@@ -20,6 +20,8 @@ export default {
   preview:{from:[0,9.5,24],to:[0,13.4,0],size:[.14,.19,.07]},
   board:{ratio:6.6/3.8,strip:0},
   ceiling:24,
+  // Vista exterior: distancias, altura a la que se mira y encuadres [giro, inclinación, zoom].
+  outer:{near:128,far:205,low:21,high:19,back:1.75,x:4,start:[2.42,.30,1],front:[1.86,.055,1.12],top:[2.42,.92,.95]},
   air:{zone:[36,22,26],puffs:26,size:12,smoke:[[.040,.042,.056],[0,0,0]],dust:[[1.7,1.65,1.6],[0,0,0]],motes:800,reach:18},
   bloom:[.34,.5,1.02]
  }

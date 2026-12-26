@@ -3,7 +3,8 @@ import {S,N,levels,cuts,point} from './layout.js'
 import {rim} from './barriers.js'
 import {ends} from './shell.js'
 import {batch} from './materials.js'
-// El Palau solo se ve por dentro. De la maqueta, el corte del muro exterior.
+export {outdoors} from './fuera.js'
+// La vista exterior está en fuera.js. Aquí, el corte del muro de la maqueta.
 export const dusk={value:0}
 export const exterior=()=>({material:{color:new T.Color()}})
 export const plaza=()=>{}
