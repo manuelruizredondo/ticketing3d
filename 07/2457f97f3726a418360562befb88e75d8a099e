@@ -1,0 +1,27 @@
+public/a380/a380.json
+  s_fda1e70b0d1170::t_f999ee4577aa66 1
+tools/a380/1_exportar.py
+  s_fda1e70b0d1170::t_c2ed4fdd284d64 28-30
+tools/a380/1b_capas.py
+  s_fda1e70b0d1170::t_69d60936b102a0 1-79
+tools/a380/2_detalle.mjs
+  s_fda1e70b0d1170::t_25c9796944f5e2 10,91
+tools/a380/README.md
+  s_fda1e70b0d1170::t_8c81d40c0b256c 27,37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "072457f97f3726a418360562befb88e75d8a099e",
+  "prompts": {},
+  "sessions": {
+    "s_fda1e70b0d1170": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5f18a30c-502f-4fd0-bd5f-be710937acd0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Manuel Ruiz Redondo <manuelruizredondo@gmail.com>"
+    }
+  }
+}
