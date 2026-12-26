@@ -39,6 +39,8 @@ export class Viewer{
   this.amount=daylight([bowl,this.roof],()=>this.draw())
   this.boards.draw=()=>this.draw()
   this.screens=on=>this.boards.enable(on)
+  if(!reduced.matches)this.boards.club=window.CAMP_ASSETS?.intro||'assets/intro.mp4'
+  this.screens(state.screens)
   this.facade=exterior(this.scene,lights,crest)
   this.cap=cutaway(this.scene,lights)
   this.sky=sky(this.scene,this.amount,()=>{this.r.initTexture(this.sky.material.map);this.draw()})

@@ -37,11 +37,14 @@ function displays(group,crest){
  const maps=[displayMap(false),displayMap(true)]
  const front=batch(group,maps[0]),support=batch(group)
  const W=2.31
+ // Las pantallas de los lados son más estrechas: muestran menos ancho en vez de comprimir la imagen.
+ const width=s=>Math.hypot(...r(s-W,4.28,0).map((v,i)=>v-r(s+W,4.28,0)[i]))
  for(const s of [0,16,32]){
+  const k=width(s)/width(0),u=t=>.5+(t-.5)*k
   // Frente curvo y voladizo sobre la pasarela. El reverso queda abierto al mantenimiento.
   for(let i=0;i<30;i++){
    const a=s-W+2*W*i/30,b=a+W/15
-   front.quad(r(a,7.53,54.95),r(b,7.53,54.95),r(b,1.04,66.94),r(a,1.04,66.94),'white',i/30,0,(i+1)/30,1)
+   front.quad(r(a,7.53,54.95),r(b,7.53,54.95),r(b,1.04,66.94),r(a,1.04,66.94),'white',u(i/30),0,u((i+1)/30),1)
    support.quad(r(a,8.48,54.85),r(b,8.48,54.85),r(b,1.9,67.04),r(a,1.9,67.04),'#383944')
    for(const [w,y] of [[7.52,54.94],[1.03,66.98]]){
     support.beam(r(a,w,y),r(b,w,y),.16,'#11101c')

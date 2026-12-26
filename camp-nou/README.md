@@ -36,9 +36,17 @@ Es una estimación con cielo despejado y la cubierta terminada. La fase real de 
 
 ## Vídeo en las pantallas
 
+Las pantallas reproducen `../public/camp-nou/assets/intro.mp4` (3,7 MB), que se descarga al ver las pantallas por primera vez. Para cambiarlo, recorta el vídeo a la proporción de la pantalla, 2,46:1, y quita el audio. Por ejemplo, desde uno de 1920 × 1080:
+
+```sh
+ffmpeg -i original.mp4 -an -vf "crop=1920:780:0:160,scale=1536:624,format=yuv420p" -c:v libx264 -crf 23 -movflags +faststart ../public/camp-nou/assets/intro.mp4
+```
+
+Si el dispositivo pide reducir el movimiento, se muestra el escudo fijo.
+
 Abre **Pantallas** en la barra superior o pulsa el icono del monitor en el móvil. Elige **Elegir vídeo** y selecciona un archivo local compatible con tu navegador. Se recomienda MP4 con H.264. La vista previa se dibuja sobre el videomarcador del estadio. **Ajustar al marco** conserva toda la imagen y **Rellenar pantalla** recorta los bordes sin deformarla.
 
-Las tres pantallas curvas comparten un vídeo sincronizado, en bucle y sin audio. Puedes pausar, avanzar, cambiar el clip, apagar las pantallas o quitar el vídeo para mostrar el escudo. Pulsa **Listo** para volver al selector. Desde una butaca, **Campo** recupera la vista del césped. También puedes iniciar **Recorrido 3D** con tu vídeo.
+Las tres pantallas curvas comparten un vídeo sincronizado, en bucle y sin audio. Puedes pausar, avanzar, cambiar el clip, apagar las pantallas o volver al vídeo del club. Pulsa **Listo** para volver al selector. Desde una butaca, **Campo** recupera la vista del césped. También puedes iniciar **Recorrido 3D** con tu vídeo.
 
 El archivo se usa en la pestaña actual. Se pausa al ocultar el estadio o volver al plano abierto. Se libera al quitarlo, sustituirlo o recargar la página. No se envía al servidor ni se incorpora al HTML compartido.
 

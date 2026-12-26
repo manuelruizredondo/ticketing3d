@@ -41,6 +41,8 @@ export class Boards{
   this.scale=new Vector2(1,1)
   this.fill=this.enabled=this.visible=this.paused=false
   this.video=this.pending=null
+  // Vídeo que se pone solo la primera vez que se ven las pantallas.
+  this.club=''
   this.draw=this.onChange=this.onTime=()=>{}
  }
  enable(on){
@@ -58,12 +60,15 @@ export class Boards{
  setFit(fill){
   this.fill=fill
   const v=this.video
-  if(v)this.scale.set(...fitScale(v.videoWidth/v.videoHeight,this.fill))
+  if(v)this.scale.set(...fitScale(v.videoWidth/v.videoHeight,this.fill||!v.own))
   this.draw()
  }
  sync(){
   const v=this.video
-  if(!v)return
+  if(!v){
+   if(this.club&&this.visible&&this.enabled&&!this.pending)this.open(this.club,'Vídeo del FC Barcelona')
+   return
+  }
   if(!this.visible||!this.enabled||this.paused){
    v.pause()
    this.stopFrame()
@@ -72,6 +77,8 @@ export class Boards{
   if(v.paused)v.play().catch(e=>{
    if(this.video!==v||e.name==='AbortError')return
    this.paused=true;this.stopFrame()
+   // Sin reproducción automática se queda el escudo: el principio del vídeo es casi negro.
+   if(!v.own)v.currentTime=v.duration-1
    this.onChange('Pulsa Reproducir para iniciar el vídeo.')
   })
   if(this.frame==null)this.nextFrame()
@@ -116,17 +123,20 @@ export class Boards{
   this.paused=false
   this.draw()
  }
- load(file){
+ load(file){this.open(URL.createObjectURL(file),file.name,true)}
+ open(src,name,own=false){
   // Conservar lo que ya se ve hasta poder decodificar el primer fotograma.
   this.cancel()
   const v=this.pending=document.createElement('video')
+  v.own=own
   v.muted=v.defaultMuted=v.playsInline=v.loop=true
   v.preload='auto'
   const error='No se ha podido reproducir el archivo. Prueba con un MP4 (H.264) o WebM.'
   v.onerror=()=>{
    if(this.pending!==v)return
    this.cancel()
-   this.onChange(error)
+   if(!own)this.club=''
+   this.onChange(own?error:'')
   }
   v.onloadeddata=()=>{
    if(this.pending!==v)return
@@ -134,7 +144,7 @@ export class Boards{
    this.pending=null
    this.remove()
    this.video=v
-   this.name=file.name
+   this.name=name
    const texture=new VideoTexture(v)
    texture.colorSpace=SRGBColorSpace
    texture.needsUpdate=true
@@ -142,7 +152,8 @@ export class Boards{
    v.onerror=()=>{
     if(this.video!==v)return
     this.remove()
-    this.onChange(error)
+    if(!own)this.club=''
+    this.onChange(own?error:'')
    }
    v.onseeked=()=>{texture.needsUpdate=true;this.draw();this.onTime()}
    v.ontimeupdate=()=>this.onTime()
@@ -150,7 +161,7 @@ export class Boards{
    this.enable(true)
    this.onChange()
   }
-  v.src=URL.createObjectURL(file)
+  v.src=src
   this.onChange()
   v.load()
  }

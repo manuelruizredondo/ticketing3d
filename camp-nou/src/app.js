@@ -14,7 +14,7 @@ const today=barcelonaNow().date
 const summer=Number(today.slice(0,4))+(today.slice(5)>'06-21'?1:0)+'-06-21'
 // El estadio se abre de noche, con las luces encendidas.
 const nightTime=22*60+30,dayTime=17*60
-const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,l:1,s:24,seats:[],row:1,focus:null,flat:false,exterior:false,screens:false,max:345,level:-1,grid:false}
+const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,l:1,s:24,seats:[],row:1,focus:null,flat:false,exterior:false,screens:true,max:345,level:-1,grid:false}
 let view,drag,renderer,hover,toastTimer,zoneHover,reference=0,gl=true,tour=null,plan=null
 const dial=setupSun(st,()=>{
  view?.setSun(st.sun)
@@ -65,7 +65,7 @@ function render(){
  root.classList.toggle('outside',st.exterior&&atMap())
  $('[data-action=tour]').hidden=!gl||!atMap()
  $('[data-action=media]').hidden=!gl
- $('[data-action=media]').classList.toggle('hasVideo',!!view?.boards.video)
+ $('[data-action=media]').classList.toggle('hasVideo',!!view?.boards.video?.own)
  $('#steps').innerHTML=['Sector','Butaca','Vista','Resumen'].map((t,i)=>{
   let k=atMap()?0:isEye()?2:1,act=['home','backSeats','eye','summary'][i]
   return (i?'<em></em>':'')+btn(act,'<b>'+(i<k?I('check',15):i+1)+'</b>'+t,i===k?'current':i<k?'done':'',i===k?'aria-current="step"':off(i>=2&&!fullGroup()||atMap()&&i>0))
@@ -326,15 +326,16 @@ function updateMedia(error=''){
  $('#mediaError').hidden=!error
  $('#mediaError').textContent=error
  $('#videoTools').hidden=!video
+ $('#videoTools .videoFit').hidden=!video?.own
  $('#videoToggle').innerHTML=paused||!enabled?I('play',18):I('pause',18)
  $('#videoToggle').title=paused||!enabled?'Reproducir':'Pausar'
  $('#videoToggle').setAttribute('aria-label',$('#videoToggle').title)
  $('#fitVideo').value=fill?'fill':'fit'
  $('#power').textContent=enabled?'Apagar':'Encender'
  $('#power').setAttribute('aria-pressed',String(enabled))
- $('#pickFile').innerHTML=I('film',19)+(video?'Cambiar vídeo':'Elegir vídeo')
- $('#pickFile').className=video?'secondary':'primary'
- $('#mediaDone').className=video?'primary':'secondary'
+ $('#pickFile').innerHTML=I('film',19)+(video?.own?'Cambiar vídeo':'Elegir vídeo')
+ $('#pickFile').className=video?.own?'secondary':'primary'
+ $('#mediaDone').className=video?.own?'primary':'secondary'
  videoTime()
  view.update()
 }
@@ -347,9 +348,9 @@ function openMedia(){
  if(!board.video)view.screens(true)
  const info='<div class="mediaSource">'+I('screen',18)+'<span id="screenStatus"></span>'+btn('power','','power','id="power"')+'</div>'
  const input='<input type="file" id="videoFile" accept="video/*,.mp4,.webm,.mov,.m4v" hidden>'
- const playback='<div id="videoTools" hidden><div class="videoTrack">'+btn('toggleVideo',I('play',18),'circle','id="videoToggle" aria-label="Reproducir"')+'<input type="range" id="videoTime" aria-label="Posición del vídeo" min="0" step=".01" value="0" max="1"><span id="timing"></span></div><div class="videoFit">'+select('fitVideo',[['fit','Ajustar al marco'],['fill','Rellenar pantalla']],board.fill?'fill':'fit','Encuadre del vídeo')+btn('removeVideo',I('trash',15)+'Quitar vídeo','removeVideo')+'</div></div>'
+ const playback='<div id="videoTools" hidden><div class="videoTrack">'+btn('toggleVideo',I('play',18),'circle','id="videoToggle" aria-label="Reproducir"')+'<input type="range" id="videoTime" aria-label="Posición del vídeo" min="0" step=".01" value="0" max="1"><span id="timing"></span></div><div class="videoFit">'+select('fitVideo',[['fit','Ajustar al marco'],['fill','Rellenar pantalla']],board.fill?'fill':'fit','Encuadre del vídeo')+btn('removeVideo',I('trash',15)+'Volver al del club','removeVideo')+'</div></div>'
  const actions='<div class="actions">'+btn('videoFile','','primary','id="pickFile" autofocus')+btn('close','Listo','secondary','id="mediaDone"')+'</div>'
- pop('media','Pantallas del estadio',info+input+playback+'<p class="mediaNote">El vídeo se reproduce en las tres pantallas en bucle y sin sonido. Se queda en esta pestaña hasta que la recargues.</p><p id="mediaError" role="alert" hidden></p>'+actions)
+ pop('media','Pantallas del estadio',info+input+playback+'<p class="mediaNote">El vídeo se reproduce en las tres pantallas en bucle y sin sonido. Si eliges uno tuyo, se queda en esta pestaña hasta que la recargues.</p><p id="mediaError" role="alert" hidden></p>'+actions)
  $('#videoFile').onchange=e=>{
   const file=e.target.files[0]
   e.target.value=''
@@ -365,7 +366,7 @@ function openMedia(){
  updateMedia()
 }
 function closeMedia(){
- view.boards.cancel()
+ if(view.boards.pending?.own){view.boards.cancel();view.boards.sync()}
  root.classList.remove('programming')
  view.preview=false
  if(isEye()&&st.screens){
@@ -671,7 +672,7 @@ function runTour(){
  clearHover()
  root.classList.add('touring')
  for(const e of root.children)if(e.id!=='tour')e.inert=true
- Object.assign(st,{flat:false,exterior:true,max:345,level:-1,n:2,screens:!!view.boards.video&&st.screens});view.screens(st.screens)
+ Object.assign(st,{flat:false,exterior:true,max:345,level:-1,n:2});view.screens(st.screens)
  Object.assign(view,{yaw:-.19,pitch:-.045,zoom:1.12})
  view.chairs.filter(()=>true,()=>false)
  view.update()
@@ -701,7 +702,7 @@ function runTour(){
    const f=curve((sec-12.35)/9.1)
    view.pan=.44*Math.sin(f*Math.PI*2);view.tilt=.65*curve((f-.25)/.32)*(1-curve((f-.62)/.33))
    view.eyeZoom=1-.18*Math.sin(f*Math.PI);view.update()
-   if(sec>=17&&phase===2){phase=3;if(!view.boards.video)view.screens(true);label.textContent='Videomarcadores'}
+   if(sec>=17&&phase===2){phase=3;view.screens(true);label.textContent='Videomarcadores'}
    if(sec>=19.4)label.textContent='Spotify Camp Nou'
   }else if(sec>=21.45&&phase<4){
    phase=4;st.exterior=false;Object.assign(view,{yaw:Math.PI-.235,pitch:view.defaultPitch(),zoom:1});home()
