@@ -119,7 +119,19 @@ export class Crowd{
    this.group.add(m)
    return m
   })
+  this.up=null
  }
+ // Público de pie, fuera de las butacas. Cada sitio: {x,y,z,nx,nz}, de espaldas a (nx,nz).
+ stand(list){
+  const at=new Float32Array(list.length*16),dark=()=>[0,1,2].map(()=>new Uint8Array(list.length*3)),o=new T.Object3D(),all=new T.Group()
+  list.forEach((p,i)=>{o.position.set(p.x,p.y,p.z);o.rotation.set(0,Math.atan2(p.nx,p.nz),0);o.updateMatrix();o.matrix.toArray(at,i*16)})
+  const light=(g,arrays)=>{['luzArriba','luzFrente','luzDetras'].forEach((n,k)=>g.setAttribute(n,new T.InstancedBufferAttribute(arrays[k],3,true)));return g}
+  const mesh=(g,mat,n)=>{const m=new T.InstancedMesh(g,mat,n);m.frustumCulled=false;m.userData.lit=this.lit;all.add(m);return m}
+  mesh(light(this.card.clone(),dark()),this.sheet('gente-pie',true),list.length).instanceMatrix.array.set(at)
+  const near=[3,4].map(i=>{const m=mesh(light(this.shapes[i].clone(),dark()),this.solid('gente3d'+i,i,true),list.length);m.count=0;return m})
+  this.group.add(all);this.up={at,near,all}
+ }
+ standing(on){if(this.up)this.up.all.visible=on}
  // Lámina que gira hacia la cámara.
  sheet(kind,standing=false){
   const mat=new T.MeshBasicMaterial({side:T.DoubleSide});mat.alphaToCoverage=true;mat.userData.kind=kind
@@ -200,6 +212,14 @@ export class Crowd{
    for(const a of ['luzArriba','luzFrente','luzDetras'])n.geometry.attributes[a].needsUpdate=true
   }
   this.uniforms.uOjo.value.set(eye.x,eye.y,eye.z,R)
+  if(!this.up?.all.visible)return
+  const {at,near}=this.up;let n=0
+  for(let i=0;i<at.length;i+=16){
+   if(Math.hypot(at[i+12]-eye.x,at[i+13]+1.24-eye.y,at[i+14]-eye.z)>R)continue
+   for(const g of near)g.instanceMatrix.array.set(at.subarray(i,i+16),n*16)
+   n++
+  }
+  for(const g of near){g.count=n;g.instanceMatrix.needsUpdate=true}
  }
  // Sectores sin público, por ejemplo los que quedan detrás de un escenario.
  only(open){for(const m of this.far)m.visible=open(m.userData.l,m.userData.s)}

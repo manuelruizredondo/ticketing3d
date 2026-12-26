@@ -16,7 +16,8 @@ for i, q in enumerate(parts):
 v = np.concatenate(rows); print('luz', v.shape, v.mean(0).round(3), np.percentile(v, 99.5).round(2))
 c = code(v); W = 1024; H = -(-len(v)//W); img = np.zeros((H*W, 3), 'u1'); img[:len(v)] = c
 Image.fromarray(img.reshape(H, W, 3)).save(A+'/noche.webp', lossless=True, quality=100, method=6)
-s = np.load(D+'/suelo.npy')[::-1]                                       # la primera fila del horneado es la de abajo
-Image.fromarray(code(s)).filter(ImageFilter.GaussianBlur(.8)).save(A+'/suelo.webp', quality=88, method=6)
+for n in ('suelo', 'suelo-libre', 'suelo-hielo'):
+    s = np.load(f'{D}/{n}.npy')[::-1]                                   # la primera fila del horneado es la de abajo
+    Image.fromarray(code(s)).filter(ImageFilter.GaussianBlur(.8)).save(f'{A}/{n}.webp', quality=88, method=6)
 Image.open(D+'/entorno.png').convert('RGB').save(A+'/entorno.webp', quality=92, method=6)
 Image.open(D+'/parquet.png').convert('RGB').save(A+'/parquet.webp', quality=84, method=6)

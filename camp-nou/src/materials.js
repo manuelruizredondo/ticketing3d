@@ -53,7 +53,7 @@ export function batch(parent,texture,kind=''){
   parent.add(mesh)
   return mesh
  }
- return {box,quad,band,beam,finish}
+ return {box,quad,band,beam,finish,get size(){return ix.length}}
 }
 export const P=(u,d,y)=>{const a=point(u,d);return [a[0],y,a[1]]}
 export function artwork(w,h,draw){

@@ -14,6 +14,7 @@ import {asset} from './assets.js'
 import {Seating} from './seating.js'
 import {Night} from './noche.js'
 import {Crowd} from './gente.js'
+import {scenes} from './eventos.js'
 import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
 import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
@@ -53,6 +54,7 @@ export class Viewer{
   this.air=air(this.scene,{time:this.amount.time,solar:this.amount.params},seen.air)
   this.airy=0
   this.boards.draw=()=>this.draw()
+  this.scenes=scenes(this,bowl,solid,crest)
   this.screens=on=>this.boards.enable(on)
   if(venue.video&&!reduced.matches&&!navigator.connection?.saveData)Object.assign(this.boards,{club:asset(venue.video),clubName:venue.videoName})
   this.screens(state.screens)
@@ -133,7 +135,7 @@ export class Viewer{
    }
   }
   const gutter= this.mobile?10:Math.min(144,this.w*.127)
-  const top=this.h<620&&this.w>this.h?62:this.mobile?92:Math.max(92,this.h*.114)
+  const top=(this.h<620&&this.w>this.h?62:this.mobile?92:Math.max(92,this.h*.114))+(seen.head??0)
   const bottom=this.h<620&&this.w>this.h?70:this.mobile?159:Math.max(144,this.h*.148)
   const availH=Math.max(this.h-top-bottom,this.h*.49)
   const scale=Math.min((this.w-gutter*2)/(x1-x0),availH/(y1-y0))*this.zoom
@@ -148,8 +150,9 @@ export class Viewer{
   if(eye){
    const p=V(a.x,a.y+eyeHeight,a.z)
    const fov=(this.mobile?91:76)/this.eyeZoom
-   const dir=V(-a.x,0,-a.z).normalize().applyAxisAngle(UP,this.pan)
-   dir.y=Math.tan(clamp(-Math.atan2(p.y-1,Math.hypot(a.x,a.z))*.585+this.tilt,-1.5,1.559))
+   const [fx,fz,fy=1]=seen.focus??[0,0]
+   const dir=V(fx-a.x,0,fz-a.z).normalize().applyAxisAngle(UP,this.pan)
+   dir.y=Math.tan(clamp(-Math.atan2(p.y-fy,Math.hypot(a.x-fx,a.z-fz))*.585+this.tilt,-1.5,1.559))
    return {p,q:look(p,p.clone().add(dir)),fov,dx:0,dy:this.mobile?-24:-4}
   }
   const t=V(a.x,a.y+.52,a.z)
@@ -162,8 +165,9 @@ export class Viewer{
   return {p,q:look(p,t),fov,dx:0,dy:offset*this.h,target:t,out}
  }
  aimRoof(up,displays=false){
-  const p=this.seatPose(true).p,radius=Math.hypot(p.x,p.z)
-  const base=Math.atan2(p.y-1,radius)*.585
+  const [fx,fz,fy=1]=seen.focus??[0,0]
+  const p=this.seatPose(true).p,radius=Math.hypot(p.x-fx,p.z-fz)
+  const base=Math.atan2(p.y-fy,radius)*.585
   this.pan=0
   this.tilt=up?base+Math.atan2(seen.roof-p.y,Math.max(radius,8)):0
   this.eyeZoom=up?.91:1
@@ -171,7 +175,7 @@ export class Viewer{
    // La pantalla de enfrente. En un marcador central, la cara más próxima.
    const list=seen.screens.map(a=>V(...a)).sort((a,b)=>b.distanceToSquared(p)-a.distanceToSquared(p))
    const d=(seen.central?list.at(-1):list[0]).sub(p)
-   this.pan=Math.atan2(d.x,d.z)-Math.atan2(-p.x,-p.z)
+   this.pan=Math.atan2(d.x,d.z)-Math.atan2(fx-p.x,fz-p.z)
    this.pan=Math.atan2(Math.sin(this.pan),Math.cos(this.pan))
    this.tilt=base+Math.atan2(d.y,Math.hypot(d.x,d.z))
    this.eyeZoom=(seen.central?Math.max(.85,Math.min(seen.screenZoom,d.length()/14)):seen.screenZoom)*(this.mobile?.92:1)
@@ -301,6 +305,7 @@ export class Viewer{
    else {this.anim=null;this.apply(b);this.settle();done=onEnd}
   }
   this.sky.position.copy(this.camera.position)
+  this.scenes?.frame(this.camera,this.state.mode,this.state.grid)
   this.boards.setVisible(this.roof.visible&&(this.preview||this.state.mode==='eye'||this.state.exterior)&&!document.hidden)
   this.animate(t)
   this.breathe(t)
@@ -338,7 +343,7 @@ export class Viewer{
    }
   }
   if(this.crowd.step(here?1:0,dt,this.amount.time.value,reduced.matches))this.draw()
-  this.air(this.airy,this.h*this.r.getPixelRatio()*.5/Math.tan(this.camera.fov*Math.PI/360))
+  this.air(this.airy,this.h*this.r.getPixelRatio()*.5/Math.tan(this.camera.fov*Math.PI/360),seen.smoke)
  }
  // Resplandor de los focos y las líneas de color. Solo de noche y dentro.
  glowing(){return !this.mobile&&this.sky.visible&&this.state.sun.day<.55}
@@ -361,6 +366,7 @@ export class Viewer{
   this.pan=this.tilt=0;this.eyeZoom=1
   const {p,q}=this.seatPose(true)
   this.apply({p,q,fov:66,dx:0,dy:0})
+  this.scenes?.frame(c,'eye',false)
   c.clearViewOffset();c.aspect=w/h;c.updateProjectionMatrix()
   this.sky.position.copy(c.position)
   if(this.glowing())this.glow();else this.r.render(this.scene,c)

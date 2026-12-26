@@ -802,3 +802,14 @@ dialog.compare{width:min(1060px,94vw)}
  .compare .cards{gap:22px}
  .compare .slot button{min-height:96px}
 }
+/* Selector de evento, sobre la maqueta del Palau */
+.events{display:flex;gap:2px;padding:4px;max-width:100%;overflow-x:auto;scrollbar-width:none;border-radius:26px;background:#0d152bef;backdrop-filter:blur(18px);border:1px solid #ffffff27;box-shadow:0 6px 24px #02051430}
+.events::-webkit-scrollbar{display:none}
+.events button{flex:none;height:36px;padding:0 15px;border-radius:20px;font-size:.88rem;font-weight:600;color:var(--sub);white-space:nowrap}
+.events button:hover{color:#fff}
+.events .on,.events .on:hover{background:var(--yellow);color:#0c1327}
+#viewer:is(.flying,.touring) .events{opacity:0;pointer-events:none}
+@media(max-width:720px){
+ #strip:has(.events){padding:0 12px;justify-content:start;flex-wrap:nowrap}
+ .events button{height:34px;padding:0 13px;font-size:.84rem}
+}

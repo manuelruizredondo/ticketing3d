@@ -74,7 +74,10 @@ export function air(scene,{time,solar},{zone,puffs,size,smoke,dust,motes=1400,re
   }`}))
  for(const o of [clouds,specks]){o.frustumCulled=false;o.renderOrder=6;o.visible=false;scene.add(o)}
  // f: de 0 (maqueta) a 1 (sentado). pixels: píxeles que ocupa un metro a un metro.
- return (f,pixels)=>{
+ // tone: color del humo, si no es el de siempre.
+ const own=clouds.material.uniforms.uNight.value.clone()
+ return (f,pixels,tone)=>{
+  if(tone)clouds.material.uniforms.uNight.value.setRGB(...tone);else clouds.material.uniforms.uNight.value.copy(own)
   uniforms.uAmount.value=f;clouds.visible=specks.visible=f>.002
   specks.material.uniforms.uPixel.value=pixels
  }

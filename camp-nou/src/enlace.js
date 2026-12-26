@@ -13,7 +13,7 @@ export function decode(text){
  const q=new URLSearchParams(text),m=/^([A-Z]?\d+)-(\d+)-(\d+(?:\.\d+){0,5})$/.exec(q.get('asiento')??'')
  if(!m)return null
  const p=find(m[1]),row=+m[2],seats=m[3].split('.').map(Number)
- if(!p||row<1||row>p.rows)return null
+ if(!p||p.closed||row<1||row>p.rows)return null
  if(seats.some((c,i)=>c<1||c>p.cols||i&&c!==seats[i-1]+1||portal(p.l,p.s,row,c)||occupied(p.l,p.s,row,c)))return null
  const h=/^(\d{1,2})\.(\d\d)$/.exec(q.get('hora')??''),minutes=h&&+h[1]<24&&+h[2]<60?h[1]*60+ +h[2]:null
  return {l:p.l,s:p.s,row,seats,minutes}

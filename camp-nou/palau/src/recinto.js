@@ -14,7 +14,8 @@ export default {
  view:{
   // Vértices del contorno: abanico al sur, bandas y anfiteatro al norte.
   rim:[[52.5,22,45.9],[61.4,22,36.4],[68.9,22,18.5],[25,16,45.9],[-27,20,43.2],[-39,20,38],[-49,20,28],[-54.4,20,15.5]].flatMap(([x,y,z])=>[[x,y,z],[x,y,-z],[x,0,z],[x,0,-z]]),
-  aim:8,far:290,yaw:-2.52,flat:720,
+  // `head`: alto que ocupa el selector de evento sobre la maqueta.
+  aim:8,far:290,head:46,yaw:-2.52,flat:720,
   screens:[[0,13.8,4.3],[4.3,13.8,0],[0,13.8,-4.3],[-4.3,13.8,0]],roof:29,screenZoom:2.3,central:true,
   preview:{from:[0,9.5,24],to:[0,13.4,0],size:[.14,.19,.07]},
   board:{ratio:6.6/3.8,strip:0},

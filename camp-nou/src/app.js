@@ -9,7 +9,8 @@ import {readNight} from './noche.js'
 import {Ambience} from './sonido.js'
 import {P} from './materials.js'
 import {icon as I} from './icons.js'
-import {encode,decode,address} from './enlace.js'
+import {encode,decode,address,eventOf} from './enlace.js'
+import {events,configure} from './eventos.js'
 import {areas,levels,layout,blocks,zone,wrap,clamp,place,side,occupied,proposal,nearest,code,cost,find,near,apart} from './layout.js'
 const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q))
 const canvas=$('#scene'),root=$('#viewer'),dialog=$('#modal'),dock=$('#dock'),pins=$('#pins'),numbers=$('#numbers'),strip=$('#strip'),floor=$('#floor'),tip=$('#tip')
@@ -18,8 +19,13 @@ const today=barcelonaNow().date
 const summer=Number(today.slice(0,4))+(today.slice(5)>'06-21'?1:0)+'-06-21'
 // El estadio se abre de noche, con las luces encendidas.
 const nightTime=22*60+30,dayTime=17*60
-const prices=blocks.map(p=>p.price),lowest=Math.floor(Math.min(...prices)/5)*5,highest=Math.max(...prices)
-const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,...venue.start,seats:[],row:1,focus:null,flat:false,exterior:false,screens:true,crowd:true,max:highest,level:-1,grid:false}
+let lowest,highest
+function priceRange(){
+ const list=blocks.filter(p=>!p.closed).map(p=>p.price)
+ lowest=Math.floor(Math.min(...list)/5)*5;highest=Math.max(...list)
+}
+priceRange()
+const st={tint:false,sun:solarDay(summer).at(nightTime),mode:'map',n:2,...venue.start,seats:[],row:1,focus:null,flat:false,exterior:false,screens:true,crowd:true,max:highest,level:-1,grid:false,event:events[0]?.id}
 let view,drag,renderer,hover,toastTimer,zoneHover,reference=0,gl=true,tour=null,plan=null
 const dial=setupSun(st,()=>{
  view?.setSun(st.sun)
@@ -52,7 +58,7 @@ const euros=n=>n+' €'
 const btn=(a,t,cls='',attrs='')=>'<button data-action="'+a+'" class="'+cls+'" '+attrs+'>'+t+'</button>'
 const ico=(a,i,t,cls='circle',attrs='')=>btn(a,I(i),cls,'title="'+t+'" aria-label="'+t+'" '+attrs)
 const off=x=>x?'disabled':''
-const allowed=(l,s)=>(st.level<0||l===st.level)&&cost(l,s)<=st.max
+const allowed=(l,s)=>!layout[l][s].closed&&(st.level<0||l===st.level)&&cost(l,s)<=st.max
 const filtered=()=>st.level!==-1||st.max<highest
 const atMap=()=>st.mode==='map'
 const isEye=()=>st.mode==='eye'
@@ -93,13 +99,32 @@ function render(){
  const switcher=(a,icon,text,sel)=>btn(a,I(icon,17)+text,sel?'on':'','aria-pressed="'+sel+'"')
  $('#lower').innerHTML=atMap()&&gl?'<div class="switch">'+switcher('3d','cube','3D',!st.flat&&!st.exterior)+switcher('2d','map','2D',st.flat)+(venue.outside?switcher('outside','stadium','Exterior',st.exterior):'')+'</div>':isEye()?'<div class="switch">'+switcher('roof','stadium',st.roof?venue.look:'Cubierta',!!st.roof&&!st.display)+switcher('screens','screen','Ver pantalla',!!st.display&&!!st.screens)+'</div>':''
  $('#controls').innerHTML=(gl&&!st.grid?'<div class="toolbox">'+ico('zoomIn','plus','Acercar','')+'<i></i>'+ico('zoomOut','minus','Alejar','')+'</div>'+ico('reset','reset','Recentrar')+(venue.sun?ico('light',dark()?'sun':'moon',dark()?'Ver de día':'Ver de noche'):''):'')+(isEye()?ico('crowd','people',st.crowd?'Vaciar las gradas':'Llenar las gradas',st.crowd?'circle on':'circle','aria-pressed="'+st.crowd+'"'):'')+(sound&&!sound.failed?ico('sound',sound.on?'sound':'mute',soundLabel()):'')+ico('full',document.fullscreenElement?'exit':'full','Pantalla completa')
- pins.innerHTML='';numbers.innerHTML='';strip.innerHTML=''
+ pins.innerHTML='';numbers.innerHTML='';strip.innerHTML=atMap()&&events.length?eventBar():''
+ if(atMap()&&events.length)$('.events .on').scrollIntoView({block:'nearest',inline:'center'})
  floor.hidden=gl&&!st.grid
  if(atMap())renderMap()
  else if(st.grid){dock.innerHTML='';renderPlan()}
  else renderSeats()
  dial.refresh()
  view?.draw()
+}
+const eventBar=()=>'<div class="events" role="group" aria-label="Evento">'+events.map(e=>btn('event',e.name,e.id===st.event?'on':'','data-event="'+e.id+'" aria-pressed="'+(e.id===st.event)+'"')).join('')+'</div>'
+const eventName=id=>events.find(e=>e.id===id)?.name
+// Cambia la pista, las gradas que se venden y los precios.
+function setEvent(id){
+ if(id===st.event||!events.some(e=>e.id===id))return
+ st.event=id
+ const e=configure(id)
+ priceRange()
+ Object.assign(st,{...venue.start,max:highest,level:-1,seats:[],row:1,focus:null})
+ view?.scenes.show(e,layout)
+}
+function changeEvent(id){
+ if(id===st.event)return
+ clearHover();setEvent(id)
+ if(view){view.yaw=venue.view.yaw;view.pitch=view.defaultPitch();view.zoom=1}
+ render();highlight();fly(900)
+ say(eventName(id)+'. Entradas desde '+euros(Math.min(...blocks.filter(p=>!p.closed).map(p=>p.price))))
 }
 function renderMap(){
  if(st.exterior){
@@ -131,6 +156,7 @@ function project(v){
   const [d,high]=z===2?pin.tribune:[pin.d,pin.y]
   let u=z*12
   if(z===2)u+=st.flat||Math.cos(v.yaw)>0?3.26:-3.24
+  if(pin.at)u=pin.at[z]
   let a=v.screen(P(u,d,high)),edge=v.screen(P(u,...pin.edges?.[z]??pin.edge))
   const x=a.x-origin.x,y=a.y-origin.y
   let w=b.offsetWidth,h=b.offsetHeight
@@ -147,8 +173,9 @@ function project(v){
   if(dist<50){ty=a.y+Math.sign(y)*68}
   tx=clamp(tx,w/2+(v.mobile?10:22),v.w-w/2-(v.mobile?10:22))
   const short=v.h<620&&v.w>v.h
-  ty=clamp(ty,h/2+(short?33:v.mobile?109:76),v.h-h/2-(short?68:v.mobile?178:Math.max(136,v.h*.0315+117)))
-  if(v.mobile&&hor&&!short)ty=clamp(ty,h/2+122,v.h-h/2-187)
+  const head=events.length?(short?40:v.mobile?14:66):0
+  ty=clamp(ty,h/2+head+(short?33:v.mobile?109:76),v.h-h/2-(short?68:v.mobile?178:Math.max(136,v.h*.0315+117)))
+  if(v.mobile&&hor&&!short)ty=clamp(ty,h/2+head+122,v.h-h/2-187)
   el.style.transform='translate('+a.x.toFixed(1)+'px,'+a.y.toFixed(1)+'px)'
   b.style.left=(tx-a.x-w/2)+'px';b.style.top=(ty-a.y-h/2)+'px'
   line.setAttribute('x2',tx-a.x);line.setAttribute('y2',ty-a.y)
@@ -209,7 +236,8 @@ function keepSeat(){
  const {l,s,row,seats,focus,n}=st,p={l,s,row,seats:[...seats],focus:activeSeat(),n,event:st.event}
  p.id=seatId(p);p.photo=view.photo(640,420)
  const {x,y,z}=place(l,s,row,p.focus)
- p.away=Math.round(Math.hypot(x,y,z));p.price=cost(l,s)
+ const [fx,fz]=venue.view.focus??[0,0]
+ p.away=Math.round(Math.hypot(x-fx,y,z-fz));p.price=cost(l,s);p.side=side(l,s);p.eventName=eventName(p.event);p.from=venue.from??'del centro'
  const at=compared.findIndex(q=>q.id===p.id)
  if(at>=0)compared[at]=p
  else{compared.push(p);if(compared.length>most)compared.shift()}
@@ -217,19 +245,20 @@ function keepSeat(){
 function compare(){
  const cheap=Math.min(...compared.map(p=>p.price)),close=Math.min(...compared.map(p=>p.away)),many=compared.length>1
  const here=isEye()?seatId({...st,focus:activeSeat()}):''
- const cards=compared.map((p,i)=>'<article><img src="'+p.photo+'" alt="Vista desde el sector '+code(p.l,p.s)+', fila '+p.row+', butaca '+p.focus+'"><div class="between"><h3>'+side(p.l,p.s)+' · '+code(p.l,p.s)+'</h3><strong>'+euros(p.price)+'</strong></div><p>'+(p.eventName?p.eventName+' · ':'')+'Fila '+p.row+' · Butaca '+p.focus+'</p><p>'+(many&&p.price===cheap&&compared.some(q=>q.price>cheap)?'<mark>La más barata</mark>':'')+(many&&p.away===close&&compared.some(q=>q.away>close)?'<mark>La más cercana</mark>':'')+'A '+p.away+' m del centro</p><div class="actions">'+(p.id===here?'<span class="here">'+I('eye',16)+'Estás aquí</span>':btn('compareGo','Sentarme aquí','secondary','data-i="'+i+'"'))+ico('compareDrop','trash','Quitar de la comparación','circle','data-i="'+i+'"')+'</div></article>').join('')
+ const cards=compared.map((p,i)=>'<article><img src="'+p.photo+'" alt="Vista desde el sector '+code(p.l,p.s)+', fila '+p.row+', butaca '+p.focus+'"><div class="between"><h3>'+side(p.l,p.s)+' · '+code(p.l,p.s)+'</h3><strong>'+euros(p.price)+'</strong></div><p>'+(p.eventName?p.eventName+' · ':'')+'Fila '+p.row+' · Butaca '+p.focus+'</p><p>'+(many&&p.price===cheap&&compared.some(q=>q.price>cheap)?'<mark>La más barata</mark>':'')+(many&&p.away===close&&compared.some(q=>q.away>close)?'<mark>La más cercana</mark>':'')+'A '+p.away+' m '+p.from+'</p><div class="actions">'+(p.id===here?'<span class="here">'+I('eye',16)+'Estás aquí</span>':btn('compareGo','Sentarme aquí','secondary','data-i="'+i+'"'))+ico('compareDrop','trash','Quitar de la comparación','circle','data-i="'+i+'"')+'</div></article>').join('')
  const free=compared.length<most?'<article class="slot">'+btn('compareMore',I('plus',22)+(many?'Añadir otra butaca':'Elegir otra butaca'),'')+'</article>':''
  pop('compare','Comparar butacas','<div class="cards">'+cards+free+'</div>',many?'Lo que se ve de frente desde cada una':'Elige otra butaca y pulsa de nuevo «Comparar»')
 }
-function sitAt({l,s,seats,focus,row,n}){
+function sitAt({l,s,seats,focus,row,n,event}){
  dialog.close()
+ if(event)setEvent(event)
  Object.assign(st,{n,level:-1,max:highest,l,s,row,seats:[...seats],focus})
  choose(focus,row,l,s)
 }
 // En el móvil se abre el menú de compartir; en el ordenador se copia el enlace.
 async function share(button){
- const url=address(venue.route,encode({...st,minutes:venue.sun?st.sun.minute:null}))
- const title=venue.name+' · Sector '+code(st.l,st.s)+', fila '+st.row
+ const url=address(venue.route,encode({...st,event:st.event===events[0]?.id?null:st.event,minutes:venue.sun?st.sun.minute:null}))
+ const title=venue.name+' · '+(events.length?eventName(st.event)+' · ':'')+'Sector '+code(st.l,st.s)+', fila '+st.row
  if(navigator.share&&matchMedia('(pointer:coarse)').matches){
   try{await navigator.share({title,url});return}
   catch(e){if(e.name==='AbortError')return}
@@ -246,7 +275,8 @@ async function share(button){
 }
 // Un enlace compartido abre directamente la vista desde la butaca.
 function openLink(){
- const text=location.hash.slice(1)
+ const text=location.hash.slice(1),wanted=eventOf(text)
+ if(wanted){setEvent(wanted);view.yaw=venue.view.yaw;view.update()}
  if(!text.includes('asiento='))return
  const p=decode(text)
  if(!p)return note('Ese enlace no lleva a una butaca disponible.')
@@ -485,7 +515,7 @@ function area(z){
  if(p)go(p.l,p.s)
 }
 function filters(){
- const levelsUI=[[-1,'Todas'],...levels.map(l=>[l.id,l.name])]
+ const levelsUI=[[-1,'Todas'],...levels.filter(l=>layout[l.id].some(p=>!p.closed)).map(l=>[l.id,l.name])]
  pop('filters','Filtros','<div class="between"><label for="price">Máximo por entrada</label><b id="money">'+euros(st.max)+'</b></div><input id="price" type="range" min="'+lowest+'" max="'+highest+'" step="5" value="'+st.max+'"><div class="between"><small>'+euros(lowest)+'</small><small>'+euros(highest)+'</small></div><h3>Grada</h3><div class="choices">'+levelsUI.map(([i,t])=>btn('opt',t,'pill','data-l="'+i+'" aria-pressed="'+(i===st.level)+'"')).join('')+'</div><div class="actions">'+btn('clear','Limpiar','secondary')+btn('apply','Aplicar filtros','primary')+'</div>')
  document.querySelector('#price').oninput=updateFilters
  updateFilters()
@@ -494,7 +524,7 @@ function updateFilters(){
  let max=+$('#price').value
  let l=+$('.choices [aria-pressed=true]').dataset.l
  $('#money').textContent=euros(max)
- let total=areas.filter((a,z)=>blocks.some(p=>p.zone===z&&(l===-1||l===p.l)&&p.price<=max)).length
+ let total=areas.filter((a,z)=>blocks.some(p=>!p.closed&&p.zone===z&&(l===-1||l===p.l)&&p.price<=max)).length
  let apply=$('[data-action=apply]')
  apply.textContent=total?(total===1?'Ver 1 zona':'Ver '+total+' zonas'):'Sin zonas'
  apply.disabled=!total
@@ -502,7 +532,8 @@ function updateFilters(){
 function summary(){
  if(!fullGroup()||atMap())return
  let {l,s,row:r,n}=st
- let ticket='<div class="ticketimage"><img alt="'+venue.cover[1]+'" src="'+image(venue.cover[0])+'"><div><b>'+venue.name+'</b><span>'+side(l,s)+' · '+layout[l][s].name+'</span></div></div>'
+ const [shot,about]=gl&&isEye()&&st.event!==events[0]?.id?[view.photo(720,360),'Vista desde la butaca']:[image(venue.cover[0]),venue.cover[1]]
+ let ticket='<div class="ticketimage"><img alt="'+about+'" src="'+shot+'"><div><b>'+(events.length?eventName(st.event)+' · ':'')+venue.name+'</b><span>'+side(l,s)+' · '+layout[l][s].name+'</span></div></div>'
  if(venue.sun)ticket+='<div class="ticketSun">'+I(st.sun.night?'moon':seatLight(st)==='En sombra'?'shade':'sun',18)+momentLabel(st.sun)+' · '+st.seats.map(c=>'N.º '+c+' '+seatLight(st,c).toLowerCase()).join(' · ')+'</div>'
  let cols=[['Sector',code(l,s)],['Fila',r],['Butaca'+(n>1?'s':''),st.seats.join(', ')]]
  ticket+='<div class="ticketdata">'+cols.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')+'</div>'
@@ -511,7 +542,7 @@ function summary(){
 }
 function save(){
  const {l,s,row:r,n}=st
- const text=[venue.name.toUpperCase(),'Resumen de la selección','',side(l,s)+' · '+layout[l][s].name,'Sector '+code(l,s)+' · Fila '+r,groupLabel(),...venue.sun?[momentLabel(st.sun)+' · Barcelona',...st.seats.map(c=>'Butaca '+c+' · '+seatLight(st,c))]:[],n+' × '+euros(cost(l,s))+' = '+euros(groupPrice()),'','Simulación. Este resumen no es una entrada ni confirma una reserva.'].join('\n')
+ const text=[venue.name.toUpperCase(),'Resumen de la selección',...events.length?[eventName(st.event)]:[],'',side(l,s)+' · '+layout[l][s].name,'Sector '+code(l,s)+' · Fila '+r,groupLabel(),...venue.sun?[momentLabel(st.sun)+' · Barcelona',...st.seats.map(c=>'Butaca '+c+' · '+seatLight(st,c))]:[],n+' × '+euros(cost(l,s))+' = '+euros(groupPrice()),'','Simulación. Este resumen no es una entrada ni confirma una reserva.'].join('\n')
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}))
  a.download=venue.file+'-'+code(l,s)+'-fila-'+r+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
@@ -547,6 +578,7 @@ document.addEventListener('click',async e=>{
   case 'screens':
    st.roof=st.display=st.screens=true;view.screens(true)
    view.aimRoof(true,true);fly(810);render();break
+  case 'event':changeEvent(b.dataset.event);$('.events .on')?.focus({preventScroll:true});break
   case 'light':dial.go(dark()?dayTime:nightTime);say(dark()?'De noche, con las luces encendidas':'De día');break
   case 'crowd':st.crowd=!st.crowd;paint();render();say(st.crowd?'Gradas con público':'Gradas vacías');$('#controls [data-action=crowd]')?.focus({preventScroll:true});break
   case 'sound':sound.toggle();say(sound.on?'Sonido ambiente activado':'Sonido ambiente silenciado');break

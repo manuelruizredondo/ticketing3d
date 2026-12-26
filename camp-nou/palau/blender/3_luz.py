@@ -1,5 +1,5 @@
 """Ilumina el Palau con Cycles y hornea la luz: por vértice en la estructura y las butacas, y en una imagen en el suelo.
-   blender -b --factory-startup --python-exit-code 1 -P 3_luz.py -- <trabajo> foto [nombre]|entorno|suelo|hornea [k/n]"""
+   blender -b --factory-startup --python-exit-code 1 -P 3_luz.py -- <trabajo> foto [nombre]|entorno|suelo|suelo-libre|suelo-hielo|hornea [k/n]"""
 import bpy, sys, json, math
 import numpy as np
 from mathutils import Vector
@@ -40,7 +40,7 @@ for i, q in enumerate(parts):
     P = g('f4', q['p'], q['n']*3).reshape(-1, 3); C = np.clip(g('f4', q['c'], q['n']*3).reshape(-1, 3), 0, None if q['kind'] in GAIN else .85); X = g('u4', q['i'], q['t'])
     P = np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1)
     objs.append(mesh(f'{i}', P, X, C, q['kind']))
-    if q['root'] == 'sondas' and MODE != 'hornea' or q['opacity'] < .5: objs[-1].hide_render = True
+    if q['root'] == 'sondas' and MODE != 'hornea' or q['opacity'] < .5 or 'en' in q and (MODE if MODE.startswith('suelo') else 'suelo') not in q['en']: objs[-1].hide_render = True
 def lamp(loc, aim, size, sy, power, color, spread=math.pi):
     l = bpy.data.lights.new('l', 'AREA'); l.shape = 'RECTANGLE'; l.size = size; l.size_y = sy; l.energy = power; l.color = color; l.spread = spread
     o = bpy.data.objects.new('l', l); p = Vector((loc[0], -loc[2], loc[1])); o.location = p
@@ -82,7 +82,7 @@ elif MODE == 'entorno':
     i = bpy.data.images.load(OUT+'/entorno.exr'); i.colorspace_settings.name = 'Non-Color'; v = np.array(i.pixels[:]).reshape(-1, 4)
     v[:, :3] = np.sqrt(np.clip(v[:, :3]/6, 0, 1)); v[:, 3] = 1
     j = bpy.data.images.new('e', 1024, 512); j.colorspace_settings.name = 'Non-Color'; j.pixels = v.ravel().tolist(); j.filepath_raw = OUT+'/entorno.png'; j.file_format = 'PNG'; j.save()
-elif MODE == 'suelo':
+elif MODE.startswith('suelo'):
     W, H, LX, LZ = 1792, 960, 84, 45
     me = bpy.data.meshes.new('s'); y = .02
     me.from_pydata([(-LX/2, -LZ/2, y), (LX/2, -LZ/2, y), (LX/2, LZ/2, y), (-LX/2, LZ/2, y)], [], [(0, 1, 2, 3)]); me.uv_layers.new(name='uv')
@@ -92,7 +92,7 @@ elif MODE == 'suelo':
     t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; nt.nodes.active = t; me.materials.append(m); s = bpy.data.objects.new('s', me); sc.collection.objects.link(s)
     bpy.ops.object.select_all(action='DESELECT'); s.select_set(True); bpy.context.view_layer.objects.active = s
     sc.cycles.samples = 400; sc.render.bake.target = 'IMAGE_TEXTURES'; sc.render.bake.margin = 0; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'})
-    v = np.array(img.pixels[:], 'f4').reshape(H, W, 4)[..., :3]; np.save(OUT+'/suelo.npy', v); print('SUELO', v.mean((0, 1)).round(3), v[H//2-100:H//2+100, W//2-100:W//2+100].mean((0, 1)).round(3), flush=True)
+    v = np.array(img.pixels[:], 'f4').reshape(H, W, 4)[..., :3]; np.save(f'{OUT}/{MODE}.npy', v); print('SUELO', v.mean((0, 1)).round(3), v[H//2-100:H//2+100, W//2-100:W//2+100].mean((0, 1)).round(3), flush=True)
 else:
     sc.cycles.samples = 192; sc.cycles.use_denoising = False; sc.render.bake.target = 'VERTEX_COLORS'
     todo = [i for i in range(len(objs)) if parts[i]['kind'] not in GAIN and parts[i]['kind'] not in ('suelo', 'parquet') and parts[i]['root'] != 'butacas' and parts[i]['opacity'] > .5]

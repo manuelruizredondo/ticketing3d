@@ -41,7 +41,10 @@ export function structure(scene,crest){
  const side=(u,d,e,y0,y1,y2,col)=>wall.quad(P(u,d,y0),P(u,e,y0),P(u,e,y2),P(u,d,y1),col)
  // Suelo bajo cada grada, para cerrar costados y frentes.
  const under=(l,d)=>l===1||l===5?0:l===4?deck:d<20?10.9:10.4
+ // Tramos de la grada retráctil, para poder recogerla.
+ const folding=[]
  for(const l of [1,5,2,4]){
+  const mark=wall.size
   const {base,h,rise,depth,rows}=levels[l]
   const at=i=>layout[l].filter(p=>i>=p.first&&i<p.first+p.rows).map(p=>({p,q:p.rowsData[i-p.first]}))
   for(let i=0;i<rows;i++){
@@ -113,9 +116,12 @@ export function structure(scene,crest){
    }
   }
   for(const r of barriers(l))wall.beam(r.a,r.b,r.width,r.color)
+  if(l===5)folding.push([mark,wall.size])
  }
+ const mark=wall.size
  // Pasillo entre la grada retráctil y la fija.
  for(const p of layout[5])strip(p.a,p.b,L5.base+12*L5.depth,L5.h+11*L5.rise,L1.base+8*L1.depth,L5.h+11*L5.rise,STEP)
+ folding.push([mark,wall.size])
  // Túneles de la pista.
  for(const {a,b,d,y} of tunnels){
   const top=2.95,g=.3,deep=6,A=inset(a,b,d,g),B=inset(a,b,d,-g),C=inset(a,b,d+deep,g+.4),D=inset(a,b,d+deep,-g-.4)
@@ -227,7 +233,8 @@ export function structure(scene,crest){
   strip(a,b,l,y,l,rim.anf,WALL);strip(a,b,l,rim.anf,l+.25,rim.anf,COPING)
  }
  const light=glow.finish();light.name='glow'
- return [wall.finish(),ribbon.finish(),boards,sign.finish()]
+ const concrete=wall.finish();concrete.userData.folding=folding
+ return [concrete,ribbon.finish(),boards,sign.finish()]
 }
 // Extremos del abanico a la distancia d: el muro lateral o, más cerca, el borde.
 export function ends(d){

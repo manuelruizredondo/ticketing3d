@@ -49,7 +49,7 @@ export function pitch(parent,crest){
  Object.assign(ground,{polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:16})
  plane(parent,ground,...area,0,4,4)
  const wood=new T.MeshBasicMaterial({map:court(crest)});wood.userData.kind='parquet'
- plane(parent,wood,...field,.012,4,4)
+ const own=[plane(parent,wood,...field,.012,4,4)]
  const b=batch(parent),steel=batch(parent),map=boardTexture(crest),led=batch(parent,map,'led'),clock=batch(parent,null,'glow')
  // Cara de ledes con el texto a escala real, legible desde el lado que mira.
  const L=2*boards.x,y=boards.y
@@ -94,10 +94,12 @@ export function pitch(parent,crest){
  led.quad([-4.8,.05,-9.17],[4.8,.05,-9.17],[4.8,.76,-9.17],[-4.8,.76,-9.17],'#ffffff',.14,0,.36,1)
  for(let i=-4;i<=4;i++){b.box(i*1.05,.95,-9.49,.36,.24,.02,'#20242e');b.box(i*1.05,.835,-9.39,.36,.02,.24,'#2a2e38')}
  const ads=led.finish();ads.userData.shared='boards'
- b.finish();steel.finish();clock.finish()
+ own.push(ads,b.finish(),steel.finish(),clock.finish())
  // Cristal del tablero.
  const glass=batch(parent)
  for(const j of [-1,1])glass.quad([j*12.79,2.9,-.9],[j*12.79,2.9,.9],[j*12.79,3.95,.9],[j*12.79,3.95,-.9],'#cfe0f5')
- const pane=glass.finish();Object.assign(pane.material,{transparent:true,opacity:.16,depthWrite:false});pane.renderOrder=2
+ const pane=glass.finish();Object.assign(pane.material,{transparent:true,opacity:.16,depthWrite:false});pane.renderOrder=2;own.push(pane)
+ // Todo menos el hormigón se retira cuando no hay baloncesto (escenas.js).
+ for(const o of own)o.userData.basket=true
  return ads
 }
