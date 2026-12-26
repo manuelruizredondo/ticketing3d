@@ -7,6 +7,7 @@ import { MeshoptSimplifier as S } from 'meshoptimizer';
 
 const HIDDEN = /^(body|av|cool|power|box|water|wb|bb|[MU]duct|hold|crew)|estructura|cuadernas/;
 const FLOOR = /^(main|upper)\.suelo/; // se subdivide para que recoja la sombra de los asientos
+const CARPET = /Carpet and structural floor/; // el de la cabina de mando, por lo mismo
 const ZONE = 12;
 
 if (isMainThread) {
@@ -87,7 +88,7 @@ if (isMainThread) {
   parentPort.on('message', (o) => {
     let p = new Float32Array(sab.slice(o.p, o.p + o.v * 12)), q = new Float32Array(sab.slice(o.q, o.q + o.v * 12)), m = new Uint32Array(sab.slice(o.m, o.m + o.v * 4)), x = new Uint32Array(sab.slice(o.x, o.x + o.i * 4));
     const u = o.u === undefined ? null : new Float32Array(sab.slice(o.u, o.u + o.v * 8));
-    if (FLOOR.test(o.g) && !u) ({ p, q, m, x } = split({ p, q, m, x }, 0.22));
+    if ((FLOOR.test(o.g) || CARPET.test(o.n)) && !u) ({ p, q, m, x } = split({ p, q, m, x }, 0.22));
     else if (!u) { const w = 0.05; const err = HIDDEN.test(o.g) ? 0.0005 : 0.0002; [x] = S.simplifyWithAttributes(x, p, 3, q, 3, [w, w, w], null, 0, err, ['ErrorAbsolute']); x = new Uint32Array(x); }
     if (!x.length) return parentPort.postMessage(null);
     // zonas: lo pequeño va entero, lo largo se reparte triángulo a triángulo

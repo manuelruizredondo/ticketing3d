@@ -25,6 +25,9 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 import rig
 rig.configure(bpy.context.scene, 1)
 studio.paint()
+# El relieve se agranda hasta su medida, así que un contorno sin área saldría como un triángulo enorme: no se crea
+import cabinkit
+cabinkit.relief_file = lambda key: ([], [], [])
 PARTS = 'skin,wings,belly,tail,machinery,cockpit,aerials,seats,decks,lighting,stairs,galleys,lavatories,ceiling,vestibules,holds,equipment,auxiliary,airframe,centrebox,wells,accessories,tailstructure,pilotrooms,distribution'
 for p in PARTS.split(','):
     t = time.monotonic(); __import__(p).build(); print('PARTE', p, round(time.monotonic()-t, 1), flush=True)

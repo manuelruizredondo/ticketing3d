@@ -24,6 +24,7 @@ Desde `tools/a380` (`npm install` la primera vez):
 
 ```bash
 blender -b --factory-startup --python-exit-code 1 -P 1_exportar.py -- /tmp/atlas /tmp/a380
+python 1b_capas.py /tmp/a380
 node 2_detalle.mjs /tmp/a380
 for k in 0 1 2; do blender -b --factory-startup --python-exit-code 1 -P 3_ocluir.py -- /tmp/a380 $k/3 & done; wait
 node 4_ligero.mjs /tmp/a380
@@ -33,6 +34,7 @@ rm ../../public/a380/arte.json
 ```
 
 1. **Exportar**: la geometría completa, agrupada por conjunto. Asientos, ruedas y motores se guardan una vez.
+   Después, `1b_capas.py` separa 1,5 mm las superficies que coinciden, que si no parpadean al mover la cámara. Con `ver` al final, solo las enumera. Ejecútalo una vez por exportación.
 2. **Detalle**: quita vértices repetidos sin perder forma: 17,86 millones de triángulos.
 3. **Ocluir**: oclusión ambiental por vértice. No lances otro horneado de Blender a la vez: la memoria de la GPU no da.
 4. **Ligero**: la versión que se ve de lejos y mientras llega el detalle.
