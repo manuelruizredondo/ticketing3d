@@ -86,6 +86,12 @@ export default function App() {
   }, [app]);
 
   const go = (route) => {
+    // Dentro de otra web (manuelruiz.es) la flecha no lleva a esta portada: avisa
+    // a quien la muestra para que vuelva a la suya.
+    if (!route && window.parent !== window) {
+      window.parent.postMessage('t3d:salir', '*');
+      return;
+    }
     const hash = route ? `#/${route}` : '';
     if (hash === window.location.hash) return;
     if (route) window.location.hash = hash;
